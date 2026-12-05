@@ -12,6 +12,12 @@ if (typeof window !== 'undefined') {
   HTMLElement.prototype.showPopover = function () {}
   HTMLElement.prototype.hidePopover = function () {}
   performance.getEntriesByType ??= () => []
+  // Drawers measure themselves; jsdom has no layout to report
+  window.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
 }
 
 export {}

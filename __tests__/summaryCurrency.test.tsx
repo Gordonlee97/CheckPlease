@@ -82,15 +82,15 @@ describe('SummaryView QR code', () => {
     expect(img?.getAttribute('src')).toMatch(/^data:image\/png;base64,/)
     expect(img?.getAttribute('alt')).toMatch(/QR/i)
     expect(img?.getAttribute('width')).toBe('222') // rendered 1:1, never CSS-scaled
-    expect(container.textContent).toContain('Hide QR code')
+    expect(container.querySelector('[role="dialog"]')?.contains(img!)).toBe(true)
   })
 
-  it('hides it again on a second tap', async () => {
+  it('hides it again on Close', async () => {
     render('USD')
     const show = [...container.querySelectorAll('button')].find(b => b.textContent === 'Show QR code')!
     await act(async () => { show.click() })
 
-    const hide = [...container.querySelectorAll('button')].find(b => b.textContent === 'Hide QR code')!
+    const hide = [...container.querySelectorAll('button')].find(b => b.textContent === 'Close')!
     await act(async () => { hide.click() })
 
     expect(container.querySelector('img')).toBeNull()

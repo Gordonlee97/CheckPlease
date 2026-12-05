@@ -1,11 +1,13 @@
 'use client'
 
 import { useState, useEffect, useImperativeHandle, type Ref } from 'react'
+import { DrawerClose } from '@ui-sdk/react/drawer'
 import { QrCode } from 'lucide-react'
 import type { Session } from '@/lib/types'
 import type { PersonShare } from '@/lib/splitting'
 import { useShareActions } from '@/hooks/useShareActions'
-import { Button } from '@/components/ui/Button'
+import { buttonClass } from '@/components/ui/Button'
+import { Sheet } from '@/components/ui/Sheet'
 import { Leader, Receipt } from '@/components/ui/Receipt'
 import { ActionBar, PageTitle, Toast } from '@/components/ui/Screen'
 import { ShareButtons } from '@/components/ShareButtons'
@@ -26,7 +28,7 @@ function useCountUp(target: number, delay = 0, duration = 500) {
   const [val, setVal] = useState(0)
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- part of the rAF count-up animation, not derived state
-    if (target === 0) { setVal(0); return }
+    if (target === 0 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setVal(target); return }
     let raf: number
     const startTime = performance.now() + delay
     function tick(now: number) {
@@ -98,13 +100,14 @@ function ShareRow({ share, index, session }: ShareRowProps) {
 export function SummaryView({ session, shares, readOnly = false, onDone, ref, onReadyChange }: Props) {
   const { toast, sharing, shareLink, copyText } = useShareActions(session, shares)
   const [qr, setQr] = useState<{ image: QrImage | null } | null>(null)
-  const [buildingQr, setBuildingQr] = useState(false)
+  const [qrOpen, setQrOpen] = useState(false)
 
-  async function toggleQr() {
-    if (qr) { setQr(null); return }
-    setBuildingQr(true)
+  async function handleQrOpenChange(open: boolean) {
+    setQrOpen(open)
+    // The last code stays up through the closing slide and is rebuilt on reopening
+    if (!open) return
+    setQr(null)
     setQr({ image: await buildQrImage(buildShareUrl(session)) })
-    setBuildingQr(false)
   }
   // No deps: rebuilt each render so submit() always sees the current onDone
   useImperativeHandle(ref, () => ({ submit: () => onDone?.() }))
@@ -120,7 +123,7 @@ export function SummaryView({ session, shares, readOnly = false, onDone, ref, on
           {new Date(session.createdAt).toLocaleDateString()} · {session.people.length} people
         </PageTitle>
 
-        <Receipt>
+        <Receipt className="animate-print">
           <ul className="-my-4 divide-y divide-dashed divide-ink/30">
             {shares.map((share, idx) => (
               <ShareRow key={share.personId} share={share} index={idx} session={session} />
@@ -132,31 +135,39 @@ export function SummaryView({ session, shares, readOnly = false, onDone, ref, on
         </Receipt>
 
         {/* Scan-at-the-table alternative to messaging everyone the link */}
-        <div className="mt-4 flex flex-col items-center gap-3">
-          <Button variant="secondary" fullWidth onClick={toggleQr} disabled={buildingQr} aria-expanded={!!qr}>
-            <QrCode aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
-            {qr ? 'Hide QR code' : buildingQr ? 'Making QR code…' : 'Show QR code'}
-          </Button>
-
-          {qr && (qr.image ? (
-            <div className="flex flex-col items-center gap-2 animate-fade-in">
-              {/* Rendered 1:1 — CSS scaling smooths module edges and stops dense
-                  codes from scanning (checked by decoding screenshots). */}
-              {/* eslint-disable-next-line @next/next/no-img-element -- generated data: URI; next/image can't optimize it */}
-              <img
-                src={qr.image.dataUrl}
-                alt="QR code linking to this split"
-                className="max-w-full rounded-xl"
-                width={qr.image.size}
-                height={qr.image.size}
-              />
-              <p className="text-sm text-text-secondary">Point a camera at this to open the split</p>
+        <div className="mt-4">
+          <Sheet
+            open={qrOpen}
+            onOpenChange={handleQrOpenChange}
+            triggerClassName={buttonClass('secondary', 'md', 'w-full')}
+            trigger={<><QrCode aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />Show QR code</>}
+            title="Scan to open this split"
+          >
+            <div className="mt-4 flex min-h-56 flex-col items-center justify-center gap-3">
+              {!qr ? (
+                <p role="status" className="text-sm text-text-secondary">Making QR code…</p>
+              ) : qr.image ? (
+                <>
+                  {/* Rendered 1:1 — CSS scaling smooths module edges and stops dense
+                      codes from scanning (checked by decoding screenshots). */}
+                  {/* eslint-disable-next-line @next/next/no-img-element -- generated data: URI; next/image can't optimize it */}
+                  <img
+                    src={qr.image.dataUrl}
+                    alt="QR code linking to this split"
+                    className="max-w-full animate-fade-in rounded-xl"
+                    width={qr.image.size}
+                    height={qr.image.size}
+                  />
+                  <p className="text-sm text-text-secondary">Point a camera at this to open the split</p>
+                </>
+              ) : (
+                <p className="animate-fade-in text-center text-sm text-text-secondary">
+                  This split has too many items for a QR code — use Share link instead.
+                </p>
+              )}
             </div>
-          ) : (
-            <p className="text-center text-sm text-text-secondary animate-fade-in">
-              This split has too many items for a QR code — use Share link instead.
-            </p>
-          ))}
+            <DrawerClose className={buttonClass('secondary', 'md', 'mt-4 w-full')}>Close</DrawerClose>
+          </Sheet>
         </div>
       </div>
 

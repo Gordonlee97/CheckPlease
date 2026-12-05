@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent, type MouseEvent } from 'react'
 import Link from 'next/link'
-import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@ui-sdk/react/dialog'
+import { DrawerClose } from '@ui-sdk/react/drawer'
 import { AtSign, Check, ChevronRight, Plus } from 'lucide-react'
 import { listSessions } from '@/lib/storage'
 import { useSavedGroups } from '@/lib/savedGroups'
@@ -13,6 +13,7 @@ import { Button, buttonClass } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Receipt } from '@/components/ui/Receipt'
 import { ActionBar } from '@/components/ui/Screen'
+import { Sheet } from '@/components/ui/Sheet'
 import { DiscardDraftPrompt } from '@/components/DiscardDraftPrompt'
 import { GroupList } from '@/components/GroupList'
 import { SplitList } from '@/components/SplitList'
@@ -49,38 +50,38 @@ function VenmoSetting() {
   }
 
   return (
-    <Dialog open={open} onOpenChange={toggle}>
-      <DialogTrigger className={buttonClass('secondary', 'sm', 'min-w-0')}>
+    <Sheet
+      open={open}
+      onOpenChange={toggle}
+      triggerClassName={buttonClass('secondary', 'sm', 'min-w-0')}
+      trigger={<>
         {handle
           ? <AtSign aria-hidden="true" className="size-4 shrink-0 text-text-muted" strokeWidth={1.5} />
           : <Plus aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.5} />}
         {handle && <span className="sr-only">Your Venmo: </span>}
         <span className="truncate">{handle || 'Add your Venmo'}</span>
-      </DialogTrigger>
-      <DialogBackdrop className="dialog-backdrop" />
-      <DialogContent className="sheet" initialFocus="#my-venmo">
-        <DialogTitle className="font-display text-2xl">Your Venmo</DialogTitle>
-        <DialogDescription className="mt-2 text-sm text-text-secondary">
-          Added to the end of copied totals, so friends know where to pay you
-        </DialogDescription>
-        <form onSubmit={save} className="mt-4">
-          <label htmlFor="my-venmo" className="mb-2 block text-sm text-text-secondary">Venmo handle</label>
-          <Input
-            id="my-venmo"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder="@yourhandle"
-            value={value}
-            onChange={e => setValue(e.target.value)}
-          />
-          <div className="mt-6 grid grid-cols-2 gap-3">
-            <DialogClose className={buttonClass('secondary')}>Cancel</DialogClose>
-            <Button type="submit">Save</Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+      </>}
+      title="Your Venmo"
+      description="Added to the end of copied totals, so friends know where to pay you"
+      initialFocus="#my-venmo"
+    >
+      <form onSubmit={save} className="mt-4">
+        <label htmlFor="my-venmo" className="mb-2 block text-sm text-text-secondary">Venmo handle</label>
+        <Input
+          id="my-venmo"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="@yourhandle"
+          value={value}
+          onChange={e => setValue(e.target.value)}
+        />
+        <div className="mt-6 grid grid-cols-2 gap-3">
+          <DrawerClose className={buttonClass('secondary')}>Cancel</DrawerClose>
+          <Button type="submit">Save</Button>
+        </div>
+      </form>
+    </Sheet>
   )
 }
 

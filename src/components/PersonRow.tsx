@@ -26,7 +26,7 @@ interface Props {
 
 export function PersonRow({ name, color, venmoHandle, onVenmoChange, onRemove }: Props) {
   return (
-    <li className="py-3 pr-2 pl-4">
+    <li className="animate-rise py-3 pr-2 pl-4">
       <div className="flex items-center gap-3">
         <PersonBadge name={name} color={color} />
         <span className="min-w-0 flex-1 font-medium break-words">{name}</span>

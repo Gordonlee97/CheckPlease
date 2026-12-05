@@ -229,7 +229,7 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
       <h2 className="mb-2 text-sm font-medium text-text-secondary">Items</h2>
       <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
         {items.map(item => (
-          <li key={item.id} ref={el => { itemRowRefs.current[item.id] = el }} className="py-3 pr-1 pl-3">
+          <li key={item.id} ref={el => { itemRowRefs.current[item.id] = el }} className="animate-rise py-3 pr-1 pl-3">
             <div className="flex flex-wrap items-center justify-end gap-2 min-[360px]:flex-nowrap">
               <Input
                 className="min-w-0 grow basis-full min-[360px]:basis-0"
@@ -278,8 +278,14 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
         Add item
       </Button>
 
+      <div role="status" data-testid="nothing-to-continue">
+        {!canContinue && incomplete.length === 0 && (
+          <p className="mt-3 animate-rise text-center text-sm text-text-muted">Add at least one item with a name and price</p>
+        )}
+      </div>
+
       {incomplete.length > 0 && (
-        <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl border border-danger bg-surface p-4">
+        <div className="animate-rise mt-4 flex flex-col items-center gap-3 rounded-2xl border border-danger bg-surface p-4">
           <p role="status" className="text-sm text-danger">
             {[
               missingPrice > 0 && `${missingPrice} item${missingPrice !== 1 ? 's' : ''} need${missingPrice === 1 ? 's' : ''} a price`,
@@ -298,7 +304,7 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
       )}
 
       {subtotalMismatch && (
-        <p role="status" data-testid="subtotal-mismatch" className="mt-4 flex gap-3 rounded-2xl border border-warn bg-surface p-4 text-sm">
+        <p role="status" data-testid="subtotal-mismatch" className="animate-rise mt-4 flex gap-3 rounded-2xl border border-warn bg-surface p-4 text-sm">
           <TriangleAlert aria-hidden="true" className="mt-0.5 size-[18px] shrink-0 text-warn" strokeWidth={1.5} />
           <span>Items add up to {formatMoney(itemsSum, currency)}, but the receipt&apos;s subtotal is {formatMoney(receiptSubtotal, currency)}. An item may be missing or misread.</span>
         </p>

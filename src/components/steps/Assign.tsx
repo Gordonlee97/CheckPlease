@@ -2,6 +2,7 @@
 
 import { useState, useImperativeHandle, useRef, useEffect, type CSSProperties, type Ref } from 'react'
 import { Toggle } from '@ui-sdk/react/toggle'
+import { Progress, ProgressIndicator, ProgressTrack } from '@ui-sdk/react/progress'
 import { ArrowDown, Check, TriangleAlert, Users } from 'lucide-react'
 import type { Item, Person } from '@/lib/types'
 import { Button, buttonClass } from '@/components/ui/Button'
@@ -32,7 +33,11 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
   const [items, setItems] = useState<Item[]>(initialItems)
   const itemCardRefs = useRef<Record<string, HTMLLIElement | null>>({})
 
+  // What Clear removed, offered back until the next change
+  const [cleared, setCleared] = useState<Item[] | null>(null)
+
   function toggleAssign(itemId: string, personId: string) {
+    setCleared(null)
     setItems(prev => prev.map(item => {
       if (item.id !== itemId) return item
       const assigned = item.assignedTo.includes(personId)
@@ -43,6 +48,7 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
   }
 
   function assignAll(itemId: string) {
+    setCleared(null)
     setItems(prev => prev.map(item => {
       if (item.id !== itemId) return item
       const allAssigned = allIds.every(id => item.assignedTo.includes(id))
@@ -51,10 +57,17 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
   }
 
   function splitEqually() {
+    setCleared(null)
     setItems(prev => prev.map(item => ({ ...item, assignedTo: allIds })))
   }
 
+  function undoClear() {
+    if (cleared) setItems(cleared)
+    setCleared(null)
+  }
+
   function clearAll() {
+    setCleared(items)
     setItems(prev => prev.map(item => ({ ...item, assignedTo: [] })))
     const firstId = items[0]?.id
     if (firstId) {
@@ -74,6 +87,8 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
 
   const unassigned = items.filter(i => i.assignedTo.length === 0)
   const canContinue = unassigned.length === 0
+  const assignedCount = items.length - unassigned.length
+  const assignedLabel = `${assignedCount} of ${items.length} items assigned`
 
   // No deps: rebuilt each render so submit() always sees the current items
   useImperativeHandle(ref, () => ({ submit: () => onDone(items) }))
@@ -103,9 +118,16 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
           <span key={share.personId} data-testid="running-total" data-person={share.name} className="inline-flex items-center gap-2 text-sm tabular-nums">
             <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: people.find(p => p.id === share.personId)?.color ?? 'var(--color-control)' }} />
             <span className="text-text-secondary">{share.name}</span>{' '}
-            <span className="font-semibold">{formatMoney(share.total, currency)}</span>
+            {/* Keyed by amount, so a change replays the bump */}
+            <span key={share.total} className="inline-block animate-bump font-semibold">{formatMoney(share.total, currency)}</span>
           </span>
         ))}
+        <Progress value={assignedCount} max={items.length || 1} aria-label="Items assigned" getValueLabel={() => assignedLabel} className="flex basis-full items-center gap-3">
+          <ProgressTrack className="h-1 flex-1 overflow-hidden rounded-full bg-raised">
+            <ProgressIndicator className="h-full rounded-full bg-gold transition-[width] duration-300 ease-soft motion-reduce:transition-none" />
+          </ProgressTrack>
+          <span aria-hidden="true" className="text-xs text-text-muted tabular-nums">{assignedLabel}</span>
+        </Progress>
       </div>
 
       <div className="mb-4 flex gap-2">
@@ -117,7 +139,9 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
           <Users aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
           Split everything equally
         </Toggle>
-        <Button variant="quiet" size="sm" onClick={clearAll}>Clear</Button>
+        <Button variant="quiet" size="sm" className="w-20" onClick={cleared ? undoClear : clearAll} disabled={!cleared && assignedCount === 0}>
+          {cleared ? 'Undo' : 'Clear'}
+        </Button>
       </div>
 
       <ul className="flex flex-col gap-3">
@@ -130,7 +154,7 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
               <div
                 role="group"
                 aria-label={`${item.name}${isUnassigned ? ' — not assigned to anyone yet' : ''}`}
-                className={cn('rounded-2xl border bg-surface p-4', isUnassigned ? 'border-dashed border-control' : 'border-border')}
+                className={cn('rounded-2xl border bg-surface p-4 transition-colors duration-300', isUnassigned ? 'border-dashed border-control' : 'border-border')}
               >
                 <div className="flex items-baseline gap-2">
                   <span className="min-w-0 font-medium break-words">{item.name}</span>
@@ -175,7 +199,7 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
                         style={{ '--person': color } as CSSProperties}
                       >
                         {selected
-                          ? <Check aria-hidden="true" className="size-4" strokeWidth={2} />
+                          ? <Check aria-hidden="true" className="size-4 animate-pop" strokeWidth={2} />
                           : <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: color }} />}
                         {person.name}
                       </Toggle>

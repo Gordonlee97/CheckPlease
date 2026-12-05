@@ -1,10 +1,12 @@
 'use client'
 
-import { useState, useEffect, useImperativeHandle, useRef, type Ref, KeyboardEvent, MouseEvent } from 'react'
+import { useState, useEffect, useImperativeHandle, useRef, type Ref, type FormEvent, KeyboardEvent, MouseEvent } from 'react'
+import { DrawerClose } from '@ui-sdk/react/drawer'
 import { v4 as uuidv4 } from 'uuid'
 import { BookmarkPlus, Check, Plus, Users, X } from 'lucide-react'
 import type { Person } from '@/lib/types'
-import { Button } from '@/components/ui/Button'
+import { Button, buttonClass } from '@/components/ui/Button'
+import { Sheet } from '@/components/ui/Sheet'
 import { Input } from '@/components/ui/Input'
 import { PageTitle } from '@/components/ui/Screen'
 import { PersonRow } from '@/components/PersonRow'
@@ -33,6 +35,9 @@ export function AddPeople({ initialPeople, onDone, onEdit, ref, onReadyChange }:
   const savedGroups = useSavedGroups()
   const [showGroupPicker, setShowGroupPicker] = useState(false)
   const nameInputRef = useRef<HTMLInputElement>(null)
+  const savedStatusRef = useRef<HTMLParagraphElement>(null)
+  // Set by a pick or a save, which both remove the button that opened the sheet
+  const pickedRef = useRef(false)
 
   // A name still in the box counts: tapping "That's everyone" without Add
   // would otherwise drop that person and move their share onto everyone else.
@@ -99,6 +104,7 @@ export function AddPeople({ initialPeople, onDone, onEdit, ref, onReadyChange }:
       venmoHandle: gp.venmoHandle,
     }))
     setPeople(loaded)
+    pickedRef.current = true
     setShowGroupPicker(false)
   }
 
@@ -111,13 +117,15 @@ export function AddPeople({ initialPeople, onDone, onEdit, ref, onReadyChange }:
     forgetName(savedName) // store notifies subscribers, so the list updates itself
   }
 
-  function confirmSaveGroup() {
+  function confirmSaveGroup(event: FormEvent) {
+    event.preventDefault()
     const trimmed = groupName.trim()
     if (!trimmed) return
     saveGroup({
       name: trimmed,
       people: people.map(p => ({ name: p.name, color: p.color ?? getPersonColor(0), venmoHandle: p.venmoHandle })),
     })
+    pickedRef.current = true
     setSavingGroup(false)
     setGroupName('')
     setSavedSnapshot(currentNames.slice())
@@ -146,7 +154,7 @@ export function AddPeople({ initialPeople, onDone, onEdit, ref, onReadyChange }:
       {/* Held open so the list below doesn't jump while typing */}
       <div className="mb-2 flex min-h-14 flex-wrap content-center gap-2 py-1">
         {suggestions.map(s => (
-          <div key={s.name} className="flex items-center rounded-full border border-control bg-surface">
+          <div key={s.name} className="flex animate-rise items-center rounded-full border border-control bg-surface">
             {/* A real button, not a click-handled div: keyboard and switch
                 users could not reach these suggestions before. */}
             <button
@@ -169,30 +177,30 @@ export function AddPeople({ initialPeople, onDone, onEdit, ref, onReadyChange }:
         ))}
       </div>
 
-      {/* Group picker — only when list is empty */}
-      {people.length === 0 && savedGroups.length > 0 && (
-        <div>
-          {!showGroupPicker ? (
-            <Button variant="secondary" fullWidth onClick={() => setShowGroupPicker(true)}>
-              <Users aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
-              Add from group
-            </Button>
-          ) : (
-            <div className="flex flex-col gap-2 animate-fade-in">
-              <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
-                {savedGroups.map(group => (
-                  <li key={group.id}>
-                    <button type="button" onClick={() => loadGroup(group)} className="min-h-16 w-full px-4 py-3 text-left transition-colors hover:bg-raised focus-visible:-outline-offset-2">
-                      <span className="block font-medium">{group.name}</span>
-                      <span className="block text-xs text-text-muted">{group.people.map(p => p.name).join(', ')}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <Button variant="quiet" size="sm" onClick={() => setShowGroupPicker(false)}>Cancel</Button>
-            </div>
-          )}
-        </div>
+      {/* Stays mounted after a pick so the sheet can slide away */}
+      {savedGroups.length > 0 && (
+        <Sheet
+          open={showGroupPicker}
+          onOpenChange={open => { pickedRef.current = false; setShowGroupPicker(open) }}
+          triggerClassName={buttonClass('secondary', 'md', 'w-full')}
+          trigger={people.length === 0
+            ? <><Users aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />Add from group</>
+            : undefined}
+          title="Add from group"
+          finalFocus={() => pickedRef.current ? nameInputRef.current : undefined}
+        >
+          <ul className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-bg">
+            {savedGroups.map(group => (
+              <li key={group.id}>
+                <button type="button" onClick={() => loadGroup(group)} className="min-h-16 w-full px-4 py-3 text-left transition-colors hover:bg-raised focus-visible:-outline-offset-2">
+                  <span className="block font-medium">{group.name}</span>
+                  <span className="block text-xs text-text-muted">{group.people.map(p => p.name).join(', ')}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <DrawerClose className={buttonClass('quiet', 'md', 'mt-3 w-full')}>Cancel</DrawerClose>
+        </Sheet>
       )}
 
       {people.length > 0 && (
@@ -210,38 +218,42 @@ export function AddPeople({ initialPeople, onDone, onEdit, ref, onReadyChange }:
         </ul>
       )}
 
-      {people.length >= 2 && !savingGroup && !groupSavedVisible && (
-        <Button variant="quiet" size="sm" fullWidth className="mt-3" onClick={() => setSavingGroup(true)}>
-          <BookmarkPlus aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
-          Save as group
-        </Button>
-      )}
-
       {groupSavedVisible && (
-        <p role="status" className="mt-3 flex min-h-11 items-center justify-center gap-2 text-sm text-gold animate-fade-in-delayed">
+        <p ref={savedStatusRef} tabIndex={-1} role="status" className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-[10px] text-sm text-gold animate-fade-in-delayed">
           <Check aria-hidden="true" className="size-4" strokeWidth={2} />
           Group saved
         </p>
       )}
 
-      {savingGroup && (
-        <div className="mt-3 flex flex-col gap-2">
-          <Input
-            autoFocus
-            type="text"
-            placeholder="Group name, like Roommates"
-            aria-label="Group name"
-            value={groupName}
-            onChange={e => setGroupName(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter') confirmSaveGroup()
-              if (e.key === 'Escape') setSavingGroup(false)
-            }}
-          />
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="quiet" size="sm" onClick={() => setSavingGroup(false)}>Cancel</Button>
-            <Button variant="secondary" size="sm" onClick={confirmSaveGroup}>Save</Button>
-          </div>
+      {people.length >= 2 && (
+        <div className="mt-3">
+          <Sheet
+            open={savingGroup}
+            onOpenChange={open => { pickedRef.current = false; setSavingGroup(open) }}
+            triggerClassName={buttonClass('quiet', 'sm', 'w-full')}
+            trigger={groupSavedVisible
+              ? undefined
+              : <><BookmarkPlus aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />Save as group</>}
+            title="Save as group"
+            description={currentNames.join(', ')}
+            initialFocus="#save-group-name"
+            finalFocus={() => pickedRef.current ? savedStatusRef.current : undefined}
+          >
+            <form onSubmit={confirmSaveGroup} className="mt-4">
+              <Input
+                id="save-group-name"
+                type="text"
+                placeholder="Group name, like Roommates"
+                aria-label="Group name"
+                value={groupName}
+                onChange={e => setGroupName(e.target.value)}
+              />
+              <div className="mt-6 grid grid-cols-2 gap-3">
+                <DrawerClose className={buttonClass('secondary')}>Cancel</DrawerClose>
+                <Button type="submit" disabled={!groupName.trim()}>Save</Button>
+              </div>
+            </form>
+          </Sheet>
         </div>
       )}
     </div>

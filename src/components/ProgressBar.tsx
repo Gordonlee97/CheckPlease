@@ -34,10 +34,12 @@ export function ProgressBar({ current, completed, onNavigate }: Props) {
             aria-label={`Step ${idx + 1} of ${STEPS.length}: ${step.label}${isCurrent ? ' (current)' : isDone ? ' (done)' : ' (not reached yet)'}`}
             className="group flex min-h-11 flex-col justify-center gap-2 disabled:cursor-default"
           >
-            <span className={cn(
-              'h-1 w-full rounded-full transition-colors duration-150',
-              isCurrent ? 'bg-gold' : isDone ? 'bg-gold/45 group-hover:bg-gold/70' : 'bg-raised'
-            )} />
+            <span className="h-1 w-full overflow-hidden rounded-full bg-raised">
+              <span className={cn(
+                'block h-full origin-left rounded-full transition-[scale,background-color] duration-300 ease-soft motion-reduce:transition-none',
+                isCurrent ? 'bg-gold' : isDone ? 'bg-gold/45 group-hover:bg-gold/70' : 'scale-x-0 bg-gold'
+              )} />
+            </span>
             <span className={cn(
               'text-xs leading-4 select-none',
               isCurrent ? 'font-medium text-text-primary' : isDone ? 'text-text-secondary' : 'text-text-muted'

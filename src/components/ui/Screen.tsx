@@ -1,3 +1,6 @@
+'use client'
+
+import { useState } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import { buttonClass } from '@/components/ui/Button'
 import { cn } from '@/lib/cn'
@@ -31,10 +34,21 @@ export function PageTitle({ title, children }: { title: string; children?: React
 }
 
 export function Toast({ message }: { message: string | null }) {
-  if (!message) return null
+  // Held on to so the words stay put while the bubble fades out
+  const [shown, setShown] = useState(message)
+  if (message && message !== shown) setShown(message)
+
   return (
-    <div role="status" className="fixed bottom-40 left-1/2 z-50 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-[10px] bg-paper px-4 py-3 text-sm font-medium text-ink shadow-lg">
-      {message}
+    <div role="status">
+      {shown && (
+        <div className={cn(
+          'fixed inset-x-0 bottom-40 z-50 mx-auto w-max max-w-[calc(100%-2rem)] animate-rise rounded-[10px] bg-paper px-4 py-3 text-sm font-medium text-ink shadow-lg',
+          'transition-[opacity,visibility,translate] duration-200 ease-soft motion-reduce:transition-none',
+          !message && 'invisible translate-y-2 opacity-0'
+        )}>
+          {shown}
+        </div>
+      )}
     </div>
   )
 }
