@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { cn } from '@/lib/cn'
+import { removeWithExit } from '@/lib/removeWithExit'
 
 // A person's initial on a tint of their colour. Text stays off-white so every
 // colour reads, including ones stored on older splits.
@@ -32,7 +33,7 @@ export function PersonRow({ name, color, venmoHandle, onVenmoChange, onRemove }:
         <span className="min-w-0 flex-1 font-medium break-words">{name}</span>
         <button
           type="button"
-          onClick={onRemove}
+          onClick={e => removeWithExit(e.currentTarget.closest('li'), onRemove)}
           aria-label={`Remove ${name}`}
           className="grid size-11 shrink-0 place-items-center rounded-[10px] text-text-muted transition-colors hover:bg-raised hover:text-text-primary"
         >

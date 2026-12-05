@@ -41,8 +41,8 @@ function render(items: Item[]) {
 const priceInputs = () => [...container.querySelectorAll<HTMLInputElement>('input[inputmode="decimal"]')]
 const ready = (onReadyChange: jest.Mock) => onReadyChange.mock.calls.at(-1)?.[0]
 
-function type(input: HTMLInputElement, value: string) {
-  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
+function type(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')!.set!
   act(() => {
     setter.call(input, value)
     input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -200,7 +200,7 @@ describe('Review: the saved draft', () => {
   it('keeps a row typed so far, but not a completely empty one', () => {
     const latest = renderWithDraft([{ id: '1', name: 'Tacos', price: 12, assignedTo: [] }])
     act(() => [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Add item'))!.click())
-    const names = [...container.querySelectorAll<HTMLInputElement>('input[aria-label="Item name"], input[placeholder="Item name"]')]
+    const names = [...container.querySelectorAll<HTMLTextAreaElement>('[aria-label="Item name"]')]
     expect(latest().items).toHaveLength(1)
     type(names.at(-1)!, 'Nachos')
     expect(latest().items.map(i => [i.name, i.price])).toEqual([['Tacos', 12], ['Nachos', 0]])

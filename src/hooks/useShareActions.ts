@@ -9,6 +9,7 @@ import { getMyVenmoHandle } from '@/lib/userSettings'
 // Share-link / copy-text actions plus the toast they report through.
 export function useShareActions(session: Session, shares: PersonShare[]) {
   const [toast, setToast] = useState<string | null>(null)
+  const [toastId, setToastId] = useState(0)
   const [sharing, setSharing] = useState(false)
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -19,6 +20,7 @@ export function useShareActions(session: Session, shares: PersonShare[]) {
     // Without this, the previous toast's timer would cut the new one short
     if (hideTimer.current) clearTimeout(hideTimer.current)
     setToast(msg)
+    setToastId(n => n + 1)
     hideTimer.current = setTimeout(() => setToast(null), 2500)
   }
 
@@ -57,5 +59,5 @@ export function useShareActions(session: Session, shares: PersonShare[]) {
     }
   }
 
-  return { toast, sharing, shareLink, copyText }
+  return { toast, toastId, sharing, shareLink, copyText }
 }

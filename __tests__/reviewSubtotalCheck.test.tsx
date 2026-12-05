@@ -43,8 +43,8 @@ const items: Item[] = [
 
 const warning = () => container.querySelector('[data-testid="subtotal-mismatch"]')
 
-function type(input: HTMLInputElement, value: string) {
-  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
+function type(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')!.set!
   act(() => {
     setter.call(input, value)
     input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -79,7 +79,7 @@ describe('Review: items vs. the receipt subtotal', () => {
   it('clears once the missing item is added', () => {
     render(30)
     act(() => [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Add item'))!.click())
-    const names = container.querySelectorAll<HTMLInputElement>('input[aria-label="Item name"]')
+    const names = container.querySelectorAll<HTMLTextAreaElement>('[aria-label="Item name"]')
     const prices = container.querySelectorAll<HTMLInputElement>('input[aria-label="Item price"], input[aria-label^="Price for"]')
     type(names[2], 'Churros')
     type(prices[2], '10')
