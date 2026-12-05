@@ -3,13 +3,16 @@
 import { Suspense, useState, useEffect, useRef } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { v4 as uuidv4 } from 'uuid'
+import { Plus, Trash2 } from 'lucide-react'
 import { getSavedGroup, saveGroup, deleteGroup, type GroupPerson } from '@/lib/savedGroups'
 import { nextPersonColor } from '@/lib/personColors'
 import { cleanVenmoHandle } from '@/lib/userSettings'
-import { Button } from '@/components/ui/Button'
+import { Button, buttonClass } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { Card } from '@/components/ui/Card'
 import { PageLoading } from '@/components/ui/PageLoading'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { ActionBar, BackButton, PageTitle } from '@/components/ui/Screen'
+import { PersonRow } from '@/components/PersonRow'
 
 interface EditablePerson extends GroupPerson {
   key: string
@@ -26,7 +29,6 @@ function GroupEditorContent() {
   const [newName, setNewName] = useState('')
   const nameInputRef = useRef<HTMLInputElement>(null)
   const [exiting, setExiting] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState(false)
 
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect --
@@ -94,100 +96,75 @@ function GroupEditorContent() {
   const canSave = groupName.trim().length > 0 && people.length >= 1
 
   return (
-    <>
-    {/* The slide starts 20px right; main clips it so a phone can't widen the page to fit */}
-    <main className="min-h-screen max-w-md mx-auto overflow-x-clip">
-      <div className={`p-6 pb-32 ${exiting ? 'animate-page-exit' : 'animate-page-enter'}`}>
-      <div className="flex items-center justify-between mb-6">
-        <button onClick={exit} className="text-text-secondary hover:text-text-primary text-sm">← Back</button>
-        {!isNew && !confirmDelete && (
-          <button
-            onClick={() => setConfirmDelete(true)}
-            className="text-red-400/60 hover:text-red-400 text-sm transition-colors"
-          >
-            Delete group
-          </button>
-        )}
-        {!isNew && confirmDelete && (
-          <div className="flex items-center gap-2">
-            <span className="text-text-secondary text-xs">Are you sure?</span>
-            <button onClick={handleDelete} className="text-red-400 text-sm font-medium">Delete</button>
-            <button onClick={() => setConfirmDelete(false)} className="text-text-secondary text-sm">Cancel</button>
-          </div>
-        )}
-      </div>
+    // The exit slides right; main clips it so a phone can't widen the page to fit
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col overflow-x-clip">
+      <div className={`flex-1 px-5 pt-3 pb-8 ${exiting ? 'animate-page-exit' : 'animate-page-enter'}`}>
+        <div className="mb-3 flex min-h-11 items-center justify-between">
+          <BackButton onClick={exit} />
+          {!isNew && (
+            <ConfirmDialog
+              trigger={<><Trash2 aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />Delete group</>}
+              triggerClassName={buttonClass('quiet', 'sm', '-mr-3')}
+              title="Delete this group?"
+              description="Past splits stay in your history."
+              confirmLabel="Delete"
+              onConfirm={handleDelete}
+            />
+          )}
+        </div>
 
-      <h1 className="font-display text-4xl tracking-wide text-gold mb-6">
-        {isNew ? 'New Group' : 'Edit Group'}
-      </h1>
+        <PageTitle title={isNew ? 'New group' : 'Edit group'} />
 
-      <div className="mb-6">
-        <p className="text-text-secondary text-xs uppercase tracking-widest mb-2">Group name</p>
-        <Input
-          placeholder="e.g. Roommates, Work crew…"
-          value={groupName}
-          onChange={e => setGroupName(e.target.value)}
-          autoFocus={isNew}
-        />
-      </div>
-
-      <div className="mb-3">
-        <p className="text-text-secondary text-xs uppercase tracking-widest mb-2">People</p>
-        <div className="flex gap-2">
+        <div className="mb-6">
+          <label htmlFor="group-name" className="mb-2 block text-sm text-text-secondary">Group name</label>
           <Input
+            id="group-name"
+            placeholder="e.g. Roommates, Work crew…"
+            value={groupName}
+            onChange={e => setGroupName(e.target.value)}
+            autoFocus={isNew}
+          />
+        </div>
+
+        <label htmlFor="group-person" className="mb-2 block text-sm text-text-secondary">People</label>
+        <div className="mb-3 flex gap-2">
+          <Input
+            id="group-person"
             ref={nameInputRef}
             placeholder="Name"
             value={newName}
             onChange={e => setNewName(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && addPerson()}
+            onKeyDown={e => { if (e.key === 'Enter') addPerson() }}
           />
-          <Button onClick={addPerson} className="shrink-0">Add</Button>
+          <Button variant="secondary" onClick={() => addPerson()} className="shrink-0">
+            <Plus aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
+            Add
+          </Button>
         </div>
-      </div>
 
-      <div className="flex flex-col gap-2 mb-8">
-        {people.map(person => (
-          <Card key={person.key} className="py-3 flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: person.color }} />
-                <span className="text-text-primary">{person.name}</span>
-              </div>
-              <button
-                onClick={() => removePerson(person.key)}
-                className="text-text-secondary hover:text-text-primary text-lg leading-none"
-              >
-                ×
-              </button>
-            </div>
-            <div className="flex items-center gap-2 pl-5">
-              <span className="text-text-secondary text-sm">@</span>
-              <input
-                type="text"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                placeholder="venmo handle (optional)"
-                value={person.venmoHandle ?? ''}
-                onChange={e => updateVenmo(person.key, e.target.value)}
-                className="flex-1 bg-transparent text-sm text-text-secondary placeholder:text-text-secondary outline-none border-b border-border/40 pb-0.5 focus:border-gold/50 transition-colors"
+        {people.length > 0 && (
+          <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
+            {people.map(person => (
+              <PersonRow
+                key={person.key}
+                name={person.name}
+                color={person.color}
+                venmoHandle={person.venmoHandle}
+                onVenmoChange={raw => updateVenmo(person.key, raw)}
+                onRemove={() => removePerson(person.key)}
               />
-            </div>
-          </Card>
-        ))}
+            ))}
+          </ul>
+        )}
       </div>
 
-      </div>
-    </main>
-
-    <div className="fixed bottom-0 left-0 right-0 pt-8 pb-6-safe bg-gradient-to-t from-bg to-transparent pointer-events-none">
-      <div className="max-w-md mx-auto px-6 pointer-events-auto">
-        <Button fullWidth onClick={handleSave} disabled={!canSave}>
+      {/* Outside the sliding wrapper: a transform would unpin it */}
+      <ActionBar>
+        <Button fullWidth onClick={() => handleSave()} disabled={!canSave}>
           Save group
         </Button>
-      </div>
-    </div>
-    </>
+      </ActionBar>
+    </main>
   )
 }
 

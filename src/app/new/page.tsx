@@ -16,16 +16,36 @@ import { Assign } from '@/components/steps/Assign'
 import { SummaryView } from '@/components/steps/SummaryView'
 import { ProgressBar } from '@/components/ProgressBar'
 import { computeSplit } from '@/lib/splitting'
-import { Button } from '@/components/ui/Button'
+import { ArrowRight } from 'lucide-react'
+import { cn } from '@/lib/cn'
+import { Button, buttonClass } from '@/components/ui/Button'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { ActionBar, BackButton, Toast } from '@/components/ui/Screen'
+import { ShareButtons } from '@/components/ShareButtons'
 
 const STEP_ORDER: Step[] = ['people', 'scan', 'review', 'assign', 'summary']
 
 const STEP_BTN_LABEL: Record<Step, string> = {
-  people: "That's Everyone →",
-  scan: 'Scan Receipt →',
-  review: 'Assign Items →',
-  assign: 'See Totals →',
+  people: "That's everyone",
+  scan: 'Scan receipt',
+  review: 'Assign items',
+  assign: 'See totals',
   summary: 'Done',
+}
+
+interface NextButtonProps {
+  label: string
+  disabled: boolean
+  onClick: () => void
+}
+
+function NextButton({ label, disabled, onClick }: NextButtonProps) {
+  return (
+    <Button fullWidth onClick={() => onClick()} disabled={disabled}>
+      {label}
+      <ArrowRight aria-hidden="true" className="size-[18px]" strokeWidth={2} />
+    </Button>
+  )
 }
 
 interface StepHandle {
@@ -64,7 +84,6 @@ export default function NewSplitPage() {
   // Nothing is persisted until the stored draft (if any) has been consumed,
   // so an empty first render can't wipe it.
   const [hydrated, setHydrated] = useState(false)
-  const [confirmCancel, setConfirmCancel] = useState(false)
 
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect --
@@ -287,158 +306,130 @@ export default function NewSplitPage() {
     : []
   const { toast, sharing, shareLink, copyText } = useShareActions(session, shares)
 
-  return (
-    <>
-      <main className="flex flex-col h-dvh max-w-md mx-auto">
-        <div className="shrink-0 px-6 pt-6">
-          <div className="flex items-center justify-between mb-4">
-            {step !== 'people' ? (
-              <button
-                onClick={goBack}
-                className="text-text-secondary hover:text-text-primary text-sm"
-              >
-                ← Back
-              </button>
-            ) : (
-              <div />
-            )}
-            {confirmCancel ? (
-              <div className="flex items-center gap-3 animate-fade-in">
-                <span className="text-text-secondary text-xs">Discard?</span>
-                <button onClick={handleDiscard} className="text-red-400 text-sm">Discard</button>
-                <button onClick={() => setConfirmCancel(false)} className="text-text-secondary text-sm">Keep</button>
-              </div>
-            ) : (
-              <button
-                onClick={() => setConfirmCancel(true)}
-                className="text-text-secondary hover:text-text-primary text-sm"
-              >
-                Cancel
-              </button>
-            )}
-          </div>
+  let actions: React.ReactNode = null
+  if (step === 'summary') {
+    actions = (
+      <>
+        <ShareButtons sharing={sharing} onShare={shareLink} onCopy={copyText} />
+        {saveError && (
+          <p role="alert" className="text-center text-sm text-danger">
+            Couldn&apos;t save this split to history. It&apos;s still here — share it, or tap Done to try again.
+          </p>
+        )}
+        <Button variant="secondary" fullWidth onClick={() => { handleSummaryDone() }} disabled={saving}>Done</Button>
+      </>
+    )
+  } else if (step === 'scan' && draft.items.length > 0) {
+    // Back on Scan with items already read: moving on keeps them (and any
+    // edits). Rescanning would wipe them and spend a paid scan, so that only
+    // happens through an explicit Retake or Gallery.
+    actions = (
+      <NextButton
+        label={scannedFile && !canProceed ? 'Scanning…' : 'Review items'}
+        disabled={!!scannedFile && !canProceed}
+        onClick={handleManualEntry}
+      />
+    )
+  } else if (step !== 'scan' || canProceed || !!scannedFile) {
+    actions = (
+      <>
+        {step === 'people' && !canProceed && (
+          <p className="text-center text-sm text-text-muted">Add at least 2 people</p>
+        )}
+        <NextButton
+          label={step === 'scan' && !canProceed && scannedFile ? 'Scanning…' : STEP_BTN_LABEL[step]}
+          disabled={!canProceed}
+          onClick={() => stepRef.current?.submit()}
+        />
+      </>
+    )
+  }
 
-          <ProgressBar
-            current={step}
-            completed={completedSteps}
-            onNavigate={navigate}
+  return (
+    <main className="mx-auto flex h-dvh max-w-md flex-col">
+      <div className="shrink-0 px-5 pt-3 pb-2">
+        <div className="mb-1 flex min-h-11 items-center justify-between">
+          {step !== 'people' ? <BackButton onClick={goBack} /> : <span />}
+          <ConfirmDialog
+            trigger="Cancel"
+            triggerClassName={buttonClass('quiet', 'sm', '-mr-3')}
+            title="Discard this split?"
+            description="Everything you’ve entered for it will be removed."
+            confirmLabel="Discard"
+            cancelLabel="Keep editing"
+            onConfirm={handleDiscard}
           />
         </div>
 
-        <div ref={scrollRef} className="flex-1 overflow-y-auto min-h-0 px-6 pb-36">
-          <div key={step} className={navDirection === 'forward' ? 'animate-slide-from-right' : 'animate-slide-from-left'}>
-            {step === 'people' && (
-              <AddPeople
-                key={addPeopleKey}
-                initialPeople={draft.people}
-                onDone={handlePeopleDone}
-                onEdit={people => setDraft(d => withPeople(d, people))}
-                ref={stepRef}
-                onReadyChange={setCanProceed}
-              />
-            )}
-            {step === 'scan' && (
-              <Scan
-                initialFile={scannedFile ?? undefined}
-                onFileSelect={setScannedFile}
-                onDone={handleScanDone}
-                onManualEntry={handleManualEntry}
-                ref={stepRef}
-                onReadyChange={setCanProceed}
-              />
-            )}
-            {step === 'review' && (
-              <Review
-                items={draft.items}
-                tax={draft.tax}
-                tip={draft.tip}
-                receiptSubtotal={draft.receiptSubtotal}
-                label={draft.label}
-                currency={draft.currency}
-                onDone={handleReviewDone}
-                onEdit={applyReview}
-                ref={stepRef}
-                onReadyChange={setCanProceed}
-              />
-            )}
-            {step === 'assign' && (
-              <Assign
-                people={draft.people}
-                items={draft.items}
-                tax={draft.tax}
-                tip={draft.tip}
-                total={draft.total}
-                currency={draft.currency}
-                onDone={handleAssignDone}
-                onEdit={items => setDraft(d => ({ ...d, items }))}
-                ref={stepRef}
-                onReadyChange={setCanProceed}
-              />
-            )}
-            {step === 'summary' && (
-              <SummaryView
-                session={session}
-                shares={shares}
-                onDone={handleSummaryDone}
-                ref={stepRef}
-                onReadyChange={setCanProceed}
-              />
-            )}
-          </div>
-        </div>
-      </main>
+        <ProgressBar current={step} completed={completedSteps} onNavigate={navigate} />
+      </div>
 
-      {/* Fixed bottom bar — sibling of animated wrapper, never inside a CSS transform */}
-      <div className="fixed bottom-0 left-0 right-0 pt-8 pb-6-safe bg-gradient-to-t from-bg to-transparent pointer-events-none">
-        <div className="max-w-md mx-auto px-6 pointer-events-auto">
-          {step === 'summary' ? (
-            <div className="flex flex-col gap-3">
-              <div className="flex gap-3">
-                <Button fullWidth onClick={shareLink} disabled={sharing}>Share link</Button>
-                <Button fullWidth variant="ghost" onClick={copyText} disabled={sharing}>Copy text</Button>
-              </div>
-              {saveError && (
-                <p role="alert" className="text-center text-red-400 text-xs">
-                  Couldn&apos;t save this split to history. It&apos;s still here — share it, or tap Done to try again.
-                </p>
-              )}
-              <Button fullWidth variant="green" onClick={handleSummaryDone} disabled={saving}>Done</Button>
-            </div>
-          ) : (
-            <>
-              {step === 'people' && !canProceed && (
-                <p className="text-center text-text-secondary text-xs mb-3">Add at least 2 people</p>
-              )}
-              {step === 'scan' && draft.items.length > 0 ? (
-                // Back on Scan with items already read: moving on keeps them (and
-                // any edits). Rescanning would wipe them and spend a paid scan, so
-                // that only happens through an explicit Retake or Gallery.
-                <Button
-                  fullWidth
-                  onClick={handleManualEntry}
-                  disabled={!!scannedFile && !canProceed}
-                >
-                  {scannedFile && !canProceed ? 'Scanning…' : 'Review Items →'}
-                </Button>
-              ) : (step !== 'scan' || canProceed || !!scannedFile) && (
-                <Button
-                  fullWidth
-                  onClick={() => stepRef.current?.submit()}
-                  disabled={!canProceed}
-                >
-                  {step === 'scan' && !canProceed && scannedFile ? 'Scanning…' : STEP_BTN_LABEL[step]}
-                </Button>
-              )}
-            </>
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-x-clip overflow-y-auto px-5">
+        <div key={step} className={cn('pt-4 pb-6', navDirection === 'forward' ? 'animate-slide-from-right' : 'animate-slide-from-left')}>
+          {step === 'people' && (
+            <AddPeople
+              key={addPeopleKey}
+              initialPeople={draft.people}
+              onDone={handlePeopleDone}
+              onEdit={people => setDraft(d => withPeople(d, people))}
+              ref={stepRef}
+              onReadyChange={setCanProceed}
+            />
+          )}
+          {step === 'scan' && (
+            <Scan
+              initialFile={scannedFile ?? undefined}
+              onFileSelect={setScannedFile}
+              onDone={handleScanDone}
+              onManualEntry={handleManualEntry}
+              ref={stepRef}
+              onReadyChange={setCanProceed}
+            />
+          )}
+          {step === 'review' && (
+            <Review
+              items={draft.items}
+              tax={draft.tax}
+              tip={draft.tip}
+              receiptSubtotal={draft.receiptSubtotal}
+              label={draft.label}
+              currency={draft.currency}
+              onDone={handleReviewDone}
+              onEdit={applyReview}
+              ref={stepRef}
+              onReadyChange={setCanProceed}
+            />
+          )}
+          {step === 'assign' && (
+            <Assign
+              people={draft.people}
+              items={draft.items}
+              tax={draft.tax}
+              tip={draft.tip}
+              total={draft.total}
+              currency={draft.currency}
+              onDone={handleAssignDone}
+              onEdit={items => setDraft(d => ({ ...d, items }))}
+              ref={stepRef}
+              onReadyChange={setCanProceed}
+            />
+          )}
+          {step === 'summary' && (
+            <SummaryView
+              session={session}
+              shares={shares}
+              onDone={handleSummaryDone}
+              ref={stepRef}
+              onReadyChange={setCanProceed}
+            />
           )}
         </div>
       </div>
 
-      {toast && (
-        <div role="status" className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-surface text-text-primary px-4 py-2 rounded-xl shadow-lg text-sm z-50">
-          {toast}
-        </div>
-      )}
-    </>
+      {/* Below the scroller, never inside the sliding wrapper: a transform would unpin it */}
+      {actions && <ActionBar>{actions}</ActionBar>}
+
+      <Toast message={toast} />
+    </main>
   )
 }

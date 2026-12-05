@@ -1,12 +1,17 @@
 'use client'
 
-import { useState, useImperativeHandle, useRef, useEffect, type Ref } from 'react'
+import { useState, useImperativeHandle, useRef, useEffect, type CSSProperties, type Ref } from 'react'
+import { Toggle } from '@ui-sdk/react/toggle'
+import { ArrowDown, Check, TriangleAlert, Users } from 'lucide-react'
 import type { Item, Person } from '@/lib/types'
-import { Card } from '@/components/ui/Card'
-import { Button } from '@/components/ui/Button'
+import { Button, buttonClass } from '@/components/ui/Button'
+import { PageTitle } from '@/components/ui/Screen'
 import { cn } from '@/lib/cn'
 import { formatMoney } from '@/lib/money'
 import { computeSplit } from '@/lib/splitting'
+
+const CHIP = 'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] data-pressed:font-medium'
+const PERSON_CHIP = 'border-control text-text-secondary hover:bg-raised data-pressed:border-(--person) data-pressed:bg-[color-mix(in_srgb,var(--person)_34%,var(--color-surface))] data-pressed:text-text-primary data-pressed:hover:bg-[color-mix(in_srgb,var(--person)_34%,var(--color-surface))]'
 
 interface Props {
   people: Person[]
@@ -25,7 +30,7 @@ interface Props {
 
 export function Assign({ people, items: initialItems, tax, tip, total, currency, onDone, onEdit, ref, onReadyChange }: Props) {
   const [items, setItems] = useState<Item[]>(initialItems)
-  const itemCardRefs = useRef<Record<string, HTMLDivElement | null>>({})
+  const itemCardRefs = useRef<Record<string, HTMLLIElement | null>>({})
 
   function toggleAssign(itemId: string, personId: string) {
     setItems(prev => prev.map(item => {
@@ -54,7 +59,7 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
     const firstId = items[0]?.id
     if (firstId) {
       setTimeout(() => {
-        itemCardRefs.current[firstId]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        itemCardRefs.current[firstId]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
       }, 0)
     }
   }
@@ -63,7 +68,6 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
   const isSplitEqually = people.length > 0 && items.every(item =>
     allIds.length === item.assignedTo.length && allIds.every(id => item.assignedTo.includes(id))
   )
-
 
   // Same maths as the Totals screen, so the figures match it once all is assigned
   const runningTotals = computeSplit(people, items, tax, tip, total, currency)
@@ -87,143 +91,119 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
 
   return (
     <div>
-      <h1 className="font-display text-4xl tracking-wide text-gold mb-1">Assign Items</h1>
-      <p className="text-text-secondary text-sm mb-4">
-        Tap names to assign. Tap multiple for a shared item.
-      </p>
+      <PageTitle title="Who had what?">Tap names on each item. Tap more than one to share it.</PageTitle>
 
       {/* Pinned while the list scrolls, so each tap's effect stays in view */}
       <div
         role="group"
         aria-label="Running totals"
-        className="sticky top-0 z-10 -mx-6 px-6 py-2 mb-3 bg-bg/95 backdrop-blur border-b border-border flex flex-wrap gap-x-4 gap-y-1"
+        className="sticky top-0 z-10 -mx-5 mb-3 flex flex-wrap gap-x-4 gap-y-1 border-b border-border bg-bg px-5 py-3"
       >
-        {runningTotals.map(share => {
-          const color = people.find(p => p.id === share.personId)?.color
-          return (
-            <span key={share.personId} data-testid="running-total" data-person={share.name} className="text-sm tabular-nums">
-              <span style={{ color: color ?? 'var(--color-text-secondary)' }}>{share.name}</span>{' '}
-              <span className="text-text-primary font-medium">{formatMoney(share.total, currency)}</span>
-            </span>
-          )
-        })}
+        {runningTotals.map(share => (
+          <span key={share.personId} data-testid="running-total" data-person={share.name} className="inline-flex items-center gap-2 text-sm tabular-nums">
+            <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: people.find(p => p.id === share.personId)?.color ?? 'var(--color-control)' }} />
+            <span className="text-text-secondary">{share.name}</span>{' '}
+            <span className="font-semibold">{formatMoney(share.total, currency)}</span>
+          </span>
+        ))}
       </div>
 
-      <button
-        onClick={splitEqually}
-        aria-pressed={isSplitEqually}
-        className={cn(
-          'w-full text-center text-sm py-2 mb-2 border rounded-xl transition-colors',
-          isSplitEqually
-            ? 'bg-text-primary/90 text-bg border-transparent'
-            : 'border-border text-text-secondary'
-        )}
-      >
-        Split equally between everyone
-      </button>
+      <div className="mb-4 flex gap-2">
+        <Toggle
+          pressed={isSplitEqually}
+          onPressedChange={splitEqually}
+          className={buttonClass('secondary', 'sm', 'flex-1 data-pressed:border-gold data-pressed:text-gold')}
+        >
+          <Users aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
+          Split everything equally
+        </Toggle>
+        <Button variant="quiet" size="sm" onClick={clearAll}>Clear</Button>
+      </div>
 
-      <button
-        onClick={clearAll}
-        className="w-full text-center text-sm py-2 mb-5 border border-border rounded-xl text-text-secondary transition-colors"
-      >
-        Clear
-      </button>
-
-      <div className="flex flex-col gap-3 mb-3">
+      <ul className="flex flex-col gap-3">
         {items.map(item => {
           const allAssigned = people.length > 0 && people.every(p => item.assignedTo.includes(p.id))
+          const isUnassigned = item.assignedTo.length === 0
 
           return (
-            <div key={item.id} ref={(el) => { itemCardRefs.current[item.id] = el }}>
-              <Card
+            <li key={item.id} ref={el => { itemCardRefs.current[item.id] = el }}>
+              <div
                 role="group"
-                aria-label={`${item.name}${item.assignedTo.length === 0 ? ' — not assigned to anyone yet' : ''}`}
-                className={cn(item.assignedTo.length === 0 && 'ring-2 ring-red-500/70')}
+                aria-label={`${item.name}${isUnassigned ? ' — not assigned to anyone yet' : ''}`}
+                className={cn('rounded-2xl border bg-surface p-4', isUnassigned ? 'border-dashed border-control' : 'border-border')}
               >
-              <div className="flex justify-between items-center mb-3">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-text-primary font-medium">{item.name}</span>
+                <div className="flex items-baseline gap-2">
+                  <span className="min-w-0 font-medium break-words">{item.name}</span>
+                  <span aria-hidden="true" className="leader" />
+                  <span className="shrink-0 font-semibold tabular-nums">{formatMoney(item.price, currency)}</span>
+                </div>
+                {/* Always one line, so card height never shifts as people are tapped */}
+                <p className={cn('mt-1 flex items-center gap-2 text-xs', isUnassigned ? 'text-warn' : 'text-text-muted')}>
                   {item.confidence !== undefined && item.confidence < 0.8 && (
-                    <span className="text-amber-400/60 text-xs" title={`Scan confidence: ${Math.round(item.confidence * 100)}%`}>⚠</span>
+                    <span className="inline-flex items-center gap-1 text-warn" title={`Scan confidence: ${Math.round(item.confidence * 100)}%`}>
+                      <TriangleAlert aria-hidden="true" className="size-3.5" strokeWidth={1.5} />
+                      Check price ·
+                    </span>
                   )}
-                </div>
-                <div className="text-right shrink-0">
-                  <span className="text-gold font-semibold">{formatMoney(item.price, currency)}</span>
-                  {/* Always rendered so card height never shifts — invisible when 0-1 assigned */}
-                  <span className={cn(
-                    'text-text-secondary text-xs block',
-                    item.assignedTo.length > 1 ? '' : 'invisible'
-                  )}>
-                    {item.assignedTo.length > 1
+                  {isUnassigned
+                    ? 'Not assigned yet'
+                    : item.assignedTo.length > 1
                       ? `${formatMoney(item.price / item.assignedTo.length, currency)} each`
-                      : ' '}
-                  </span>
+                      : 'Not shared'}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Toggle
+                    pressed={allAssigned}
+                    onPressedChange={() => assignAll(item.id)}
+                    aria-label={`Assign ${item.name} to everyone`}
+                    className={cn(CHIP, 'border-control text-text-primary hover:bg-raised data-pressed:border-text-primary data-pressed:bg-text-primary data-pressed:text-ink data-pressed:hover:bg-text-primary')}
+                  >
+                    Everyone
+                  </Toggle>
+
+                  {people.map(person => {
+                    const selected = item.assignedTo.includes(person.id)
+                    const color = person.color ?? 'var(--color-gold)'
+
+                    return (
+                      <Toggle
+                        key={person.id}
+                        pressed={selected}
+                        onPressedChange={() => toggleAssign(item.id, person.id)}
+                        aria-label={`${person.name} — ${item.name}`}
+                        className={cn(CHIP, PERSON_CHIP)}
+                        style={{ '--person': color } as CSSProperties}
+                      >
+                        {selected
+                          ? <Check aria-hidden="true" className="size-4" strokeWidth={2} />
+                          : <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: color }} />}
+                        {person.name}
+                      </Toggle>
+                    )
+                  })}
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {/* "All" shortcut pill */}
-                <button
-                  onClick={() => assignAll(item.id)}
-                  aria-pressed={allAssigned}
-                  aria-label={`Assign ${item.name} to everyone`}
-                  className={cn(
-                    'rounded-full px-3 py-1 text-sm transition-colors border',
-                    allAssigned
-                      ? 'bg-text-primary/90 text-bg border-transparent'
-                      : 'bg-bg border-border text-text-secondary'
-                  )}
-                >
-                  All
-                </button>
-
-                {people.map(person => {
-                  const selected = item.assignedTo.includes(person.id)
-                  const color = person.color
-
-                  return (
-                    <button
-                      key={person.id}
-                      onClick={() => toggleAssign(item.id, person.id)}
-                      aria-pressed={selected}
-                      aria-label={`${person.name} — ${item.name}`}
-                      className="rounded-full px-3 py-1 text-sm transition-colors"
-                      style={selected
-                        ? { backgroundColor: color ?? 'var(--color-gold)', color: '#0f0e0a', borderWidth: 1, borderStyle: 'solid', borderColor: 'transparent' }
-                        : { borderWidth: 1, borderStyle: 'solid', borderColor: color ? `${color}55` : 'var(--color-border)', color: color ? `${color}bb` : 'var(--color-text-secondary)' }
-                      }
-                    >
-                      {person.name}
-                    </button>
-                  )
-                })}
-              </div>
-            </Card>
-            </div>
-
+            </li>
           )
         })}
-      </div>
+      </ul>
 
       {!canContinue && (
-        <div className="flex flex-col items-center gap-2 mb-6">
-          <p role="status" className="text-sm text-red-400">
+        <div className="sticky bottom-0 z-10 -mx-5 mt-3 flex items-center justify-between gap-3 border-t border-border bg-bg px-5 py-2">
+          <p role="status" className="text-sm text-warn">
             {unassigned.length} item{unassigned.length !== 1 ? 's' : ''} still need{unassigned.length === 1 ? 's' : ''} to be assigned
           </p>
           <Button
-            variant="ghost"
-            onClick={() => {
-              const firstUnassigned = unassigned[0]
-              if (firstUnassigned) {
-                itemCardRefs.current[firstUnassigned.id]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-              }
-            }}
+            variant="secondary"
+            size="sm"
+            aria-label="Go to next unassigned item"
+            onClick={() => itemCardRefs.current[unassigned[0].id]?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
           >
-            Go to next unassigned ↓
+            <ArrowDown aria-hidden="true" className="size-4" strokeWidth={1.5} />
+            Next
           </Button>
         </div>
       )}
-      {canContinue && <div className="mb-6" />}
-
     </div>
   )
 }

@@ -40,7 +40,7 @@ function addPerson(name: string) {
 }
 
 const continueButton = () =>
-  [...container.querySelectorAll('button')].find(b => b.textContent?.includes("That's Everyone")) as HTMLButtonElement | undefined
+  [...container.querySelectorAll('button')].find(b => b.textContent?.includes("That's everyone")) as HTMLButtonElement | undefined
 
 describe('new split: continuing past the people step', () => {
   it('enables the continue button once two people are added', () => {

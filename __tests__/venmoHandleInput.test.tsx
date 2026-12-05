@@ -62,13 +62,13 @@ describe('Venmo handle boxes take the handle as typed', () => {
   it('on the Who is splitting step', () => {
     act(() => root.render(<AddPeople onDone={jest.fn()} />))
     addByTap('Alex')
-    expectPlainTextEntry(container.querySelector('input[placeholder="venmo handle (optional)"]')!)
+    expectPlainTextEntry(container.querySelector('input[placeholder="Venmo handle (optional)"]')!)
   })
 
   it('in the group editor', async () => {
     await act(async () => root.render(<GroupEditorPage />))
     addByTap('Alex')
-    expectPlainTextEntry(container.querySelector('input[placeholder="venmo handle (optional)"]')!)
+    expectPlainTextEntry(container.querySelector('input[placeholder="Venmo handle (optional)"]')!)
   })
 
   it('for your own handle on the home screen', async () => {

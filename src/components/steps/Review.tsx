@@ -1,11 +1,12 @@
 'use client'
 
-import { useState, useImperativeHandle, useEffect, useRef, useId, type Ref, type FocusEvent } from 'react'
+import { useState, useImperativeHandle, useEffect, useRef, useId, type Ref, type FocusEvent, type ComponentProps } from 'react'
 import { v4 as uuidv4 } from 'uuid'
+import { ArrowUp, Plus, TriangleAlert, X } from 'lucide-react'
 import type { Item } from '@/lib/types'
 import { Input } from '@/components/ui/Input'
-import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
+import { PageTitle } from '@/components/ui/Screen'
 import { cn } from '@/lib/cn'
 import { currencySymbol, formatMoney, normalizeCurrency, parseAmount, DEFAULT_CURRENCY } from '@/lib/money'
 
@@ -48,8 +49,21 @@ function isComplete(item: ItemInput): boolean {
   return Boolean(item.name.trim()) && hasPrice(item)
 }
 
+function isLowConfidence(item: ItemInput): boolean {
+  return item.confidence !== undefined && item.confidence < 0.8
+}
+
 // Currencies offered in the override. The detected one is added if missing.
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY', 'MXN', 'KRW']
+
+function MoneyField({ symbol, className, ...props }: ComponentProps<'input'> & { symbol: string }) {
+  return (
+    <div className="flex w-28 shrink-0 items-center gap-1">
+      <span className="shrink-0 text-sm text-text-muted">{symbol}</span>
+      <Input type="text" inputMode="decimal" placeholder="0.00" className={cn('min-w-0 text-right tabular-nums', className)} {...props} />
+    </div>
+  )
+}
 
 export interface ReviewResult {
   items: Item[]
@@ -91,11 +105,11 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
   // Namespaced so two Review instances on one page can't collide on ids
   // as generic as "tax" and "total".
   const uid = useId()
-  const itemCardRefs = useRef<Record<string, HTMLDivElement | null>>({})
+  const itemRowRefs = useRef<Record<string, HTMLLIElement | null>>({})
   const [tax, setTax] = useState(toMoneyInput(initTax))
   const [tip, setTip] = useState(toMoneyInput(initTip))
   const [label, setLabel] = useState(initLabel ?? '')
-  // The row "+ Add item" just created, so it can take focus as it mounts
+  // The row "Add item" just created, so it can take focus as it mounts
   const [addedItemId, setAddedItemId] = useState<string | null>(null)
   const [currency, setCurrency] = useState(normalizeCurrency(initCurrency) ?? DEFAULT_CURRENCY)
 
@@ -107,7 +121,8 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
   // what exposes it. It only warns: the receipt itself may be the one that's off.
   const subtotalMismatch = !!receiptSubtotal && Math.abs(itemsSum - receiptSubtotal) >= 0.005
 
-  const hasLowConfidence = items.some(i => i.confidence !== undefined && i.confidence < 0.8)
+  const hasLowConfidence = items.some(isLowConfidence)
+  const symbol = currencySymbol(currency)
 
   // Tax and tip are never negative; item prices can be (discount lines)
   function formatCurrency(val: string, allowNegative = false): string {
@@ -192,15 +207,17 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
 
   return (
     <div>
-      <h1 className="font-display text-4xl tracking-wide text-gold mb-1">Review Items</h1>
-      <p className="text-text-secondary text-sm mb-1">Fix any mistakes before assigning.</p>
-      {hasLowConfidence && (
-        <p role="status" className="text-amber-400/80 text-xs mb-5">⚠ Some prices had low scan confidence — double-check those items.</p>
-      )}
-      {!hasLowConfidence && <div className="mb-6" />}
+      <PageTitle title="Review items">Fix any mistakes before assigning</PageTitle>
 
-      <div className="mb-4">
-        <label htmlFor={`${uid}-restaurant`} className="text-text-secondary text-xs uppercase tracking-wider block mb-1">Restaurant</label>
+      {hasLowConfidence && (
+        <p role="status" className="mb-4 flex gap-3 rounded-2xl border border-warn bg-surface p-4 text-sm">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-[18px] shrink-0 text-warn" strokeWidth={1.5} />
+          Some prices were hard to read. Check the marked items against the receipt.
+        </p>
+      )}
+
+      <div className="mb-6">
+        <label htmlFor={`${uid}-restaurant`} className="mb-2 block text-sm text-text-secondary">Restaurant</label>
         <Input
           id={`${uid}-restaurant`}
           value={label}
@@ -209,43 +226,26 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
         />
       </div>
 
-      <div className="flex flex-col gap-2 mb-4">
+      <h2 className="mb-2 text-sm font-medium text-text-secondary">Items</h2>
+      <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
         {items.map(item => (
-          <Card
-            key={item.id}
-            ref={el => { itemCardRefs.current[item.id] = el }}
-            className={cn(
-              'flex gap-2 items-center',
-              !isEmptyRow(item) && !isComplete(item) && 'ring-2 ring-red-500/70'
-            )}
-          >
-            {item.confidence !== undefined && item.confidence < 0.8 && (
-              <span
-                className="text-amber-400 text-sm shrink-0"
-                title={`Scan confidence: ${Math.round(item.confidence * 100)}%`}
-              >
-                ⚠<span className="sr-only">Low scan confidence — check this price. </span>
-              </span>
-            )}
-            <Input
-              className="flex-1"
-              value={item.name}
-              onChange={e => updateItem(item.id, 'name', e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') focusNextReviewInput(e.currentTarget) }}
-              placeholder="Item name"
-              autoFocus={item.id === addedItemId}
-              aria-label="Item name"
-              aria-invalid={!isEmptyRow(item) && !item.name.trim()}
-              data-review-input
-            />
-            <div className="flex items-center gap-1 shrink-0 w-24">
-              <span className="text-text-secondary text-sm shrink-0">{currencySymbol(currency)}</span>
+          <li key={item.id} ref={el => { itemRowRefs.current[item.id] = el }} className="py-3 pr-1 pl-3">
+            <div className="flex flex-wrap items-center justify-end gap-2 min-[360px]:flex-nowrap">
               <Input
-                className="text-right min-w-0"
-                type="text"
-                inputMode="decimal"
+                className="min-w-0 grow basis-full min-[360px]:basis-0"
+                value={item.name}
+                onChange={e => updateItem(item.id, 'name', e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') focusNextReviewInput(e.currentTarget) }}
+                placeholder="Item name"
+                autoFocus={item.id === addedItemId}
+                aria-label="Item name"
+                aria-invalid={!isEmptyRow(item) && !item.name.trim()}
+                data-review-input
+              />
+              <MoneyField
+                symbol={symbol}
+                className={cn(isLowConfidence(item) && 'border-warn')}
                 value={item.priceStr}
-                placeholder="0.00"
                 aria-label={item.name.trim() ? `Price for ${item.name.trim()}` : 'Item price'}
                 aria-invalid={!isEmptyRow(item) && !hasPrice(item)}
                 onChange={e => updateItem(item.id, 'priceStr', e.target.value)}
@@ -254,85 +254,97 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
                 onKeyDown={e => { if (e.key === 'Enter') { formatItem(item.id); focusNextReviewInput(e.currentTarget) } }}
                 data-review-input
               />
+              <button
+                type="button"
+                onClick={() => removeItem(item.id)}
+                className="grid h-11 w-9 shrink-0 place-items-center rounded-[10px] text-text-muted transition-colors hover:bg-raised hover:text-text-primary"
+                aria-label="Remove item"
+              >
+                <X aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
+              </button>
             </div>
-            <button
-              onClick={() => removeItem(item.id)}
-              className="text-text-secondary hover:text-text-primary text-lg shrink-0"
-              aria-label="Remove item"
-            >
-              ×
-            </button>
-          </Card>
+            {isLowConfidence(item) && (
+              <p className="mt-2 flex items-center gap-2 text-xs text-warn" title={`Scan confidence: ${Math.round(item.confidence! * 100)}%`}>
+                <TriangleAlert aria-hidden="true" className="size-3.5" strokeWidth={1.5} />
+                <span>Check this price<span className="sr-only">, low scan confidence</span></span>
+              </p>
+            )}
+          </li>
         ))}
-      </div>
+      </ul>
 
-      <button
-        onClick={addItem}
-        className="w-full text-center text-gold text-sm py-2 mb-6 border border-dashed border-border rounded-xl"
-      >
-        + Add item
-      </button>
+      <Button variant="secondary" fullWidth className="mt-3" onClick={addItem}>
+        <Plus aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
+        Add item
+      </Button>
 
       {incomplete.length > 0 && (
-        <div className="flex flex-col items-center gap-2 mb-6">
-          <p role="status" className="text-sm text-red-400">
+        <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl border border-danger bg-surface p-4">
+          <p role="status" className="text-sm text-danger">
             {[
               missingPrice > 0 && `${missingPrice} item${missingPrice !== 1 ? 's' : ''} need${missingPrice === 1 ? 's' : ''} a price`,
               missingName > 0 && `${missingName} item${missingName !== 1 ? 's' : ''} need${missingName === 1 ? 's' : ''} a name`,
             ].filter(Boolean).join(' · ')}
           </p>
           <Button
-            variant="ghost"
-            onClick={() => itemCardRefs.current[incomplete[0].id]?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+            variant="secondary"
+            size="sm"
+            onClick={() => itemRowRefs.current[incomplete[0].id]?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
           >
-            Go to item ↓
+            <ArrowUp aria-hidden="true" className="size-4" strokeWidth={1.5} />
+            Go to item
           </Button>
         </div>
       )}
 
       {subtotalMismatch && (
-        <p role="status" data-testid="subtotal-mismatch" className="text-amber-400/80 text-xs text-center mb-4">
-          ⚠ Items add up to {formatMoney(itemsSum, currency)}, but the receipt&apos;s subtotal is {formatMoney(receiptSubtotal, currency)}. An item may be missing or misread.
+        <p role="status" data-testid="subtotal-mismatch" className="mt-4 flex gap-3 rounded-2xl border border-warn bg-surface p-4 text-sm">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-[18px] shrink-0 text-warn" strokeWidth={1.5} />
+          <span>Items add up to {formatMoney(itemsSum, currency)}, but the receipt&apos;s subtotal is {formatMoney(receiptSubtotal, currency)}. An item may be missing or misread.</span>
         </p>
       )}
 
-      <div className="grid grid-cols-3 gap-2 mb-3">
+      <h2 className="mt-6 mb-2 text-sm font-medium text-text-secondary">Totals</h2>
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-3">
         {([
-          { label: 'Tax', render: (id: string) => <Input id={id} type="text" inputMode="decimal" placeholder="0.00" value={tax} onChange={e => setTax(e.target.value)} onFocus={selectAll} onBlur={() => setTax(formatCurrency(tax))} onKeyDown={e => { if (e.key === 'Enter') focusNextReviewInput(e.currentTarget) }} className="text-right" data-review-input /> },
-          { label: 'Tip', render: (id: string) => <Input id={id} type="text" inputMode="decimal" placeholder="0.00" value={tip} onChange={e => setTip(e.target.value)} onFocus={selectAll} onBlur={() => setTip(formatCurrency(tip))} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} className="text-right" data-review-input /> },
-          { label: 'Total', render: (id: string) => <Input id={id} readOnly value={computedTotal.toFixed(2)} className="text-right opacity-50 cursor-default" /> },
-        ] as const).map(({ label, render }) => {
-          // One source of truth for the id, so the label always points at its input
-          const inputId = `${uid}-${label.toLowerCase()}`
-          return (
-            <div key={label}>
-              <div className="flex items-center gap-1 mb-1">
-                <span className="text-sm invisible" aria-hidden="true">{currencySymbol(currency)}</span>
-                <label htmlFor={inputId} className="text-text-secondary text-xs uppercase tracking-wider">{label}</label>
-              </div>
-              <div className="flex items-center gap-1">
-                <span className="text-text-secondary text-sm">{currencySymbol(currency)}</span>
-                {render(inputId)}
-              </div>
-            </div>
-          )
-        })}
+          { name: 'Tax', value: tax, set: setTax, onEnter: focusNextReviewInput },
+          { name: 'Tip', value: tip, set: setTip, onEnter: (el: HTMLElement) => el.blur() },
+        ] as const).map(({ name, value, set, onEnter }) => (
+          <div key={name} className="flex items-center gap-2">
+            <label htmlFor={`${uid}-${name}`} className="text-sm">{name}</label>
+            <span aria-hidden="true" className="leader" />
+            <MoneyField
+              symbol={symbol}
+              id={`${uid}-${name}`}
+              value={value}
+              onChange={e => set(e.target.value)}
+              onFocus={selectAll}
+              onBlur={() => set(formatCurrency(value))}
+              onKeyDown={e => { if (e.key === 'Enter') onEnter(e.currentTarget) }}
+              data-review-input
+            />
+          </div>
+        ))}
+        <div className="flex items-center gap-2 border-t border-dashed border-control pt-3">
+          <label htmlFor={`${uid}-total`} className="font-medium">Total</label>
+          <span aria-hidden="true" className="leader" />
+          <MoneyField symbol={symbol} id={`${uid}-total`} readOnly value={computedTotal.toFixed(2)} className="cursor-default border-transparent bg-transparent font-semibold read-only:text-text-primary!" />
+        </div>
       </div>
 
-      <div className="flex items-center justify-end gap-2 mb-8">
-        <label htmlFor={`${uid}-currency`} className="text-text-secondary text-xs uppercase tracking-wider">Currency</label>
+      <div className="mt-3 flex items-center justify-end gap-3">
+        <label htmlFor={`${uid}-currency`} className="text-sm text-text-secondary">Currency</label>
         <select
           id={`${uid}-currency`}
           value={currency}
           onChange={e => setCurrency(e.target.value)}
-          className="bg-surface border border-border rounded-lg px-2 py-1 text-sm text-text-primary outline-none focus:border-gold"
+          className="min-h-11 rounded-[10px] border border-control bg-raised px-3 text-sm text-text-primary"
         >
           {[...new Set([currency, ...CURRENCIES])].map(code => (
             <option key={code} value={code}>{code}</option>
           ))}
         </select>
       </div>
-
     </div>
   )
 }

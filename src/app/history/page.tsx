@@ -3,18 +3,20 @@
 import { Suspense, useEffect, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { ChevronLeft, Trash2 } from 'lucide-react'
 import { getSession, deleteSession } from '@/lib/storage'
 import { computeSplit } from '@/lib/splitting'
 import type { Session } from '@/lib/types'
 import { SummaryView } from '@/components/steps/SummaryView'
 import { PageLoading } from '@/components/ui/PageLoading'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { buttonClass } from '@/components/ui/Button'
 
 function HistoryContent() {
   const searchParams = useSearchParams()
   const id = searchParams.get('id') ?? ''
   const router = useRouter()
   const [session, setSession] = useState<Session | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState(false)
 
   useEffect(() => {
     if (!id) { router.replace('/'); return }
@@ -34,29 +36,26 @@ function HistoryContent() {
 
   const shares = computeSplit(session.people, session.items, session.tax, session.tip, session.total, session.currency)
   return (
-    <main className="min-h-screen p-6 pb-32 max-w-md mx-auto">
-      <div className="flex items-center justify-between mb-6">
-        <Link href="/" className="text-text-secondary text-sm hover:text-text-primary">← Home</Link>
-        <Link href="/splits" className="text-text-secondary text-sm hover:text-text-primary">All splits →</Link>
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-3">
+      <div className="mb-3 flex min-h-11 items-center justify-between">
+        <Link href="/" className={buttonClass('quiet', 'sm', '-ml-3')}>
+          <ChevronLeft aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
+          Home
+        </Link>
+        <div className="-mr-3 flex items-center">
+          <Link href="/splits" className={buttonClass('quiet', 'sm')}>All splits</Link>
+          <ConfirmDialog
+            trigger={<Trash2 aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />}
+            triggerLabel="Delete split"
+            triggerClassName={buttonClass('quiet', 'sm', 'w-11 px-0!')}
+            title="Delete this split?"
+            description="It’s removed from this device and can’t be undone."
+            confirmLabel="Delete"
+            onConfirm={() => { handleDelete() }}
+          />
+        </div>
       </div>
       <SummaryView session={session} shares={shares} readOnly />
-
-      <div className="mt-8 mb-24 text-center">
-        {!confirmDelete ? (
-          <button
-            onClick={() => setConfirmDelete(true)}
-            className="text-text-secondary text-xs hover:text-red-400 transition-colors"
-          >
-            Delete split
-          </button>
-        ) : (
-          <div className="flex items-center justify-center gap-4 animate-fade-in">
-            <span className="text-text-secondary text-xs">Delete this split?</span>
-            <button onClick={handleDelete} className="text-red-400 text-sm font-medium">Delete</button>
-            <button onClick={() => setConfirmDelete(false)} className="text-text-secondary text-sm">Cancel</button>
-          </div>
-        )}
-      </div>
     </main>
   )
 }

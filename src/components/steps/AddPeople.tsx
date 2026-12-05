@@ -2,10 +2,12 @@
 
 import { useState, useEffect, useImperativeHandle, useRef, type Ref, KeyboardEvent, MouseEvent } from 'react'
 import { v4 as uuidv4 } from 'uuid'
+import { BookmarkPlus, Check, Plus, Users, X } from 'lucide-react'
 import type { Person } from '@/lib/types'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { Card } from '@/components/ui/Card'
+import { PageTitle } from '@/components/ui/Screen'
+import { PersonRow } from '@/components/PersonRow'
 import { useSavedNames, forgetName } from '@/lib/savedNames'
 import { getPersonColor, nextPersonColor } from '@/lib/personColors'
 import { saveGroup, useSavedGroups, type SavedGroup } from '@/lib/savedGroups'
@@ -26,13 +28,13 @@ export function AddPeople({ initialPeople, onDone, onEdit, ref, onReadyChange }:
   const savedNames = useSavedNames()
   const [savingGroup, setSavingGroup] = useState(false)
   const [groupName, setGroupName] = useState('')
-  // Names snapshot taken at save time — show "Group saved!" while people still match it
+  // Names snapshot taken at save time — show "Group saved" while people still match it
   const [savedSnapshot, setSavedSnapshot] = useState<string[] | null>(null)
   const savedGroups = useSavedGroups()
   const [showGroupPicker, setShowGroupPicker] = useState(false)
   const nameInputRef = useRef<HTMLInputElement>(null)
 
-  // A name still in the box counts: tapping "That's Everyone" without Add
+  // A name still in the box counts: tapping "That's everyone" without Add
   // would otherwise drop that person and move their share onto everyone else.
   function peopleWithPendingName(): Person[] {
     const trimmed = name.trim()
@@ -123,10 +125,9 @@ export function AddPeople({ initialPeople, onDone, onEdit, ref, onReadyChange }:
 
   return (
     <div>
-      <h1 className="font-display text-4xl tracking-wide text-gold mb-1">Who&apos;s splitting?</h1>
-      <p className="text-text-secondary text-sm mb-6">Add everyone at the table.</p>
+      <PageTitle title="Who’s splitting?">Add everyone at the table</PageTitle>
 
-      <div className="flex gap-2 mb-2">
+      <div className="flex gap-2">
         <Input
           ref={nameInputRef}
           placeholder="Name"
@@ -136,137 +137,99 @@ export function AddPeople({ initialPeople, onDone, onEdit, ref, onReadyChange }:
           onKeyDown={handleKey}
           autoFocus
         />
-        <Button onClick={() => addPerson()} className="shrink-0">Add</Button>
+        <Button variant="secondary" onClick={() => addPerson()} className="shrink-0">
+          <Plus aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
+          Add
+        </Button>
       </div>
 
-      <div className="min-h-[42px] mb-2">
-        {suggestions.length > 0 && (
-          <div className="flex flex-wrap gap-2 pt-1">
-            {suggestions.map(s => (
-              <div
-                key={s.name}
-                className="flex items-center gap-0.5 rounded-full bg-surface border border-border pl-3 pr-1 py-1 active:border-gold transition-colors"
-              >
-                {/* A real button, not a click-handled div: keyboard and switch
-                    users could not reach these suggestions before. */}
-                <button
-                  type="button"
-                  onClick={() => addPerson(s.name)}
-                  className="text-text-secondary text-sm cursor-pointer"
-                  aria-label={`Add ${s.name}`}
-                >
-                  {s.name}
-                </button>
-                <button
-                  onClick={e => handleForget(s.name, e)}
-                  className="text-border hover:text-text-secondary text-base leading-none px-1.5 py-0.5"
-                  aria-label={`Forget ${s.name}`}
-                >
-                  ×
-                </button>
-              </div>
-            ))}
+      {/* Held open so the list below doesn't jump while typing */}
+      <div className="mb-2 flex min-h-14 flex-wrap content-center gap-2 py-1">
+        {suggestions.map(s => (
+          <div key={s.name} className="flex items-center rounded-full border border-control bg-surface">
+            {/* A real button, not a click-handled div: keyboard and switch
+                users could not reach these suggestions before. */}
+            <button
+              type="button"
+              onClick={() => addPerson(s.name)}
+              className="min-h-11 pr-1 pl-4 text-sm transition-colors hover:text-gold"
+              aria-label={`Add ${s.name}`}
+            >
+              {s.name}
+            </button>
+            <button
+              type="button"
+              onClick={e => handleForget(s.name, e)}
+              className="grid size-11 place-items-center text-text-muted transition-colors hover:text-text-primary"
+              aria-label={`Forget ${s.name}`}
+            >
+              <X aria-hidden="true" className="size-4" strokeWidth={1.5} />
+            </button>
           </div>
-        )}
-      </div>
-
-      <div className="flex justify-center mb-4">
-        <div className="w-4/5 h-[3px] rounded-full bg-gradient-to-r from-transparent via-text-secondary/40 to-transparent" />
+        ))}
       </div>
 
       {/* Group picker — only when list is empty */}
       {people.length === 0 && savedGroups.length > 0 && (
-        <div className="mb-4">
+        <div>
           {!showGroupPicker ? (
-            <button
-              onClick={() => setShowGroupPicker(true)}
-              className="w-full border border-border bg-surface rounded-xl py-2.5 text-sm text-text-secondary hover:border-gold/50 hover:text-text-primary transition-colors"
-            >
+            <Button variant="secondary" fullWidth onClick={() => setShowGroupPicker(true)}>
+              <Users aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
               Add from group
-            </button>
+            </Button>
           ) : (
             <div className="flex flex-col gap-2 animate-fade-in">
-              {savedGroups.map(group => (
-                <button
-                  key={group.id}
-                  onClick={() => loadGroup(group)}
-                  className="w-full text-left px-4 py-3 rounded-xl border border-border hover:border-gold transition-colors"
-                >
-                  <p className="text-text-primary text-sm font-medium">{group.name}</p>
-                  <p className="text-text-secondary text-xs mt-0.5">{group.people.map(p => p.name).join(', ')}</p>
-                </button>
-              ))}
-              <button
-                onClick={() => setShowGroupPicker(false)}
-                className="text-text-secondary text-xs py-1 text-center"
-              >
-                Cancel
-              </button>
+              <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+                {savedGroups.map(group => (
+                  <li key={group.id}>
+                    <button type="button" onClick={() => loadGroup(group)} className="min-h-16 w-full px-4 py-3 text-left transition-colors hover:bg-raised focus-visible:-outline-offset-2">
+                      <span className="block font-medium">{group.name}</span>
+                      <span className="block text-xs text-text-muted">{group.people.map(p => p.name).join(', ')}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <Button variant="quiet" size="sm" onClick={() => setShowGroupPicker(false)}>Cancel</Button>
             </div>
           )}
         </div>
       )}
 
       {people.length > 0 && (
-        <div className="flex flex-col gap-2 mb-4">
+        <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
           {people.map(person => (
-            <Card key={person.id} className="py-3 flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  {person.color && (
-                    <div
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: person.color }}
-                    />
-                  )}
-                  <span className="text-text-primary">{person.name}</span>
-                </div>
-                <button
-                  onClick={() => removePerson(person.id)}
-                  className="text-text-secondary hover:text-text-primary text-lg leading-none"
-                  aria-label={`Remove ${person.name}`}
-                >
-                  ×
-                </button>
-              </div>
-              <div className="flex items-center gap-2 pl-5">
-                <span className="text-text-secondary text-sm">@</span>
-                <input
-                  type="text"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  placeholder="venmo handle (optional)"
-                  aria-label={`Venmo handle for ${person.name} (optional)`}
-                  value={person.venmoHandle ?? ''}
-                  onChange={e => updateVenmo(person.id, e.target.value)}
-                  className="flex-1 bg-transparent text-sm text-text-secondary placeholder:text-text-secondary outline-none border-b border-border/40 pb-0.5 focus:border-gold/50 transition-colors"
-                />
-              </div>
-            </Card>
+            <PersonRow
+              key={person.id}
+              name={person.name}
+              color={person.color}
+              venmoHandle={person.venmoHandle}
+              onVenmoChange={raw => updateVenmo(person.id, raw)}
+              onRemove={() => removePerson(person.id)}
+            />
           ))}
-        </div>
+        </ul>
       )}
 
       {people.length >= 2 && !savingGroup && !groupSavedVisible && (
-        <button
-          onClick={() => setSavingGroup(true)}
-          className="w-full text-center text-text-secondary text-xs py-2 hover:text-text-secondary/70 transition-colors"
-        >
+        <Button variant="quiet" size="sm" fullWidth className="mt-3" onClick={() => setSavingGroup(true)}>
+          <BookmarkPlus aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
           Save as group
-        </button>
+        </Button>
       )}
 
       {groupSavedVisible && (
-        <p role="status" className="w-full text-center text-gold/70 text-xs py-2 animate-fade-in-delayed">Group saved!</p>
+        <p role="status" className="mt-3 flex min-h-11 items-center justify-center gap-2 text-sm text-gold animate-fade-in-delayed">
+          <Check aria-hidden="true" className="size-4" strokeWidth={2} />
+          Group saved
+        </p>
       )}
 
       {savingGroup && (
-        <div className="flex gap-2 items-center mt-1">
-          <input
+        <div className="mt-3 flex flex-col gap-2">
+          <Input
             autoFocus
             type="text"
-            placeholder="Group name (e.g. Roommates)"
+            placeholder="Group name, like Roommates"
             aria-label="Group name"
             value={groupName}
             onChange={e => setGroupName(e.target.value)}
@@ -274,10 +237,11 @@ export function AddPeople({ initialPeople, onDone, onEdit, ref, onReadyChange }:
               if (e.key === 'Enter') confirmSaveGroup()
               if (e.key === 'Escape') setSavingGroup(false)
             }}
-            className="flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-secondary outline-none border-b border-gold/50 pb-0.5 focus:border-gold transition-colors"
           />
-          <button onClick={confirmSaveGroup} className="text-gold text-xs shrink-0">Save</button>
-          <button onClick={() => setSavingGroup(false)} className="text-text-secondary text-xs shrink-0">Cancel</button>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="quiet" size="sm" onClick={() => setSavingGroup(false)}>Cancel</Button>
+            <Button variant="secondary" size="sm" onClick={confirmSaveGroup}>Save</Button>
+          </div>
         </div>
       )}
     </div>

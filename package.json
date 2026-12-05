@@ -12,7 +12,7 @@
       "^@/(.*)$": "<rootDir>/src/$1"
     },
     "transformIgnorePatterns": [
-      "/node_modules/(?!uuid/)"
+      "/node_modules/(?!(uuid|@ui-sdk)/)"
     ],
     "globals": {
       "ts-jest": {
@@ -29,9 +29,12 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.125.0",
+    "@ui-sdk/core": "^0.1.0-beta.24",
+    "@ui-sdk/react": "^0.1.0-beta.24",
     "@upstash/ratelimit": "^2.1.0",
     "@upstash/redis": "^1.38.4",
     "idb": "^8.0.3",
+    "lucide-react": "^1.87.0",
     "lz-string": "^1.5.0",
     "next": "16.2.4",
     "qrcode": "^1.5.4",

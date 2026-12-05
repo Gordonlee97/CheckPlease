@@ -84,7 +84,7 @@ describe('coming back to the Scan step after scanning', () => {
     act(() => root.render(<NewSplitPage />))
     addPerson('Alex')
     addPerson('Sam')
-    act(() => button("That's Everyone")!.click())
+    act(() => button("That's everyone")!.click())
     await scanReceipt()
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
@@ -92,7 +92,7 @@ describe('coming back to the Scan step after scanning', () => {
     const tacos = [...container.querySelectorAll('input')].find(i => i.value === 'Tacos')!
     typeInto(tacos, 'Fish tacos')
 
-    act(() => button('← Back')!.click())
+    act(() => button('Back')!.click())
     // Back on Scan, the main button moves on with what's already there
     const forward = [...container.querySelectorAll('button')].at(-1)!
     const label = forward.textContent
@@ -102,6 +102,6 @@ describe('coming back to the Scan step after scanning', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(itemNames()).toContain('Fish tacos')
     expect(itemNames()).toContain('Beer')
-    expect(label).not.toContain('Scan Receipt')
+    expect(label).not.toContain('Scan receipt')
   })
 })

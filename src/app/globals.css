@@ -1,25 +1,50 @@
+@layer ui-sdk;
+
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #0f0e0a;
-  --color-surface: #1a1710;
-  --color-border: #2d2820;
-  --color-text-primary: #f5f0e8;
-  /* 4.66:1 on --color-surface, 5.03:1 on --color-bg — WCAG AA for body text.
-     Was #8a7a5a (4.27 on surface, just under AA). */
-  --color-text-secondary: #908066;
-  --color-gold: #c9a84c;
-  --color-gold-dark: #a07c2e;
+  --color-bg: #12110f;
+  --color-surface: #1b1a17;
+  --color-field: #151412;
+  --color-raised: #262421;
+  --color-hover: #302d29;
+  --color-border: rgba(239, 233, 222, 0.1);
+  /* Edges of controls, which need 3:1 against what's behind them */
+  --color-control: #757064;
+  --color-text-primary: #efe9de;
+  --color-text-secondary: #b3ac9f;
+  --color-text-muted: #979084;
+  --color-gold: #d3ae57;
+  --color-gold-hover: #dfbd6c;
+  --color-paper: #f3eee2;
+  --color-ink: #1d1912;
+  --color-ink-soft: #5f574a;
+  --color-danger: #f08078;
+  --color-danger-hover: #f5968f;
+  --color-warn: #e8aa62;
 
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-display: var(--font-playfair), Georgia, serif;
 }
 
 @layer base {
+  html {
+    color-scheme: dark;
+  }
+
   body {
     background-color: var(--color-bg);
     color: var(--color-text-primary);
     -webkit-tap-highlight-color: transparent;
+  }
+
+  button:not(:disabled), [role="button"], select, summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
   }
 }
 
@@ -32,31 +57,26 @@ input, select, textarea {
 
 /* ── Step transitions ── */
 @keyframes slide-from-right {
-  from { transform: translateX(28px); opacity: 0; }
+  from { transform: translateX(12px); opacity: 0; }
   to   { transform: translateX(0);    opacity: 1; }
 }
 @keyframes slide-from-left {
-  from { transform: translateX(-28px); opacity: 0; }
+  from { transform: translateX(-12px); opacity: 0; }
   to   { transform: translateX(0);     opacity: 1; }
 }
-@keyframes slide-to-right {
-  from { transform: translateX(0);    opacity: 1; }
-  to   { transform: translateX(28px); opacity: 0; }
-}
 
-/* ── Page-level transitions (separate from step transitions to avoid overshoot) ── */
+/* ── Page-level transitions ── */
 @keyframes page-enter {
-  from { transform: translateX(20px); opacity: 0; }
-  to   { transform: translateX(0);    opacity: 1; }
+  from { transform: translateY(8px); opacity: 0; }
+  to   { transform: translateY(0);   opacity: 1; }
 }
 @keyframes page-exit {
   from { transform: translateX(0);    opacity: 1; }
-  to   { transform: translateX(20px); opacity: 0; }
+  to   { transform: translateX(12px); opacity: 0; }
 }
 
-/* ── Fade in (with subtle upward drift) ── */
 @keyframes fade-in {
-  from { opacity: 0; transform: translateY(5px); }
+  from { opacity: 0; transform: translateY(6px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
@@ -76,37 +96,108 @@ input, select, textarea {
   100% { transform: translateX(400%); }
 }
 
+@layer components {
+  .receipt {
+    --tooth: 6px;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    padding: 24px 20px;
+    -webkit-mask:
+      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--tooth)) 51% repeat-x,
+      conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(2 * var(--tooth)) 51% repeat-x;
+    mask:
+      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--tooth)) 51% repeat-x,
+      conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(2 * var(--tooth)) 51% repeat-x;
+  }
+
+  .leader {
+    flex: 1;
+    min-width: 16px;
+    border-bottom: 2px dotted currentColor;
+    opacity: 0.28;
+    translate: 0 -3px;
+  }
+
+  .dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 7, 6, 0.72);
+    transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Dialogs rise from the bottom, where the thumb is */
+  .sheet {
+    position: fixed;
+    inset: auto 0 0 0;
+    margin: 0 auto;
+    margin-bottom: calc(12px + env(safe-area-inset-bottom) + var(--keyboard-inset, 0px));
+    width: calc(100% - 24px);
+    max-width: 26rem;
+    max-height: calc(var(--visual-viewport-height, 100dvh) - 48px);
+    overflow-y: auto;
+    border: 1px solid var(--color-border);
+    border-radius: 20px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    padding: 24px 20px 20px;
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+    transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .sheet::backdrop {
+    background: transparent;
+  }
+
+  .dialog-backdrop:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+  }
+
+  .sheet:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
 @layer utilities {
-  /* Safe area padding for fixed bottom bars — clears iPhone home indicator */
-  .pb-6-safe {
-    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  /* Safe area padding for bottom bars — clears iPhone home indicator */
+  .pb-4-safe {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
   }
 
   .animate-slide-from-right {
-    animation: slide-from-right 260ms cubic-bezier(0.25, 0.46, 0.45, 0.94) backwards;
+    animation: slide-from-right 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
   .animate-slide-from-left {
-    animation: slide-from-left 260ms cubic-bezier(0.25, 0.46, 0.45, 0.94) backwards;
-  }
-  .animate-slide-to-right {
-    animation: slide-to-right 220ms cubic-bezier(0.55, 0, 0.45, 1) forwards;
+    animation: slide-from-left 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
   .animate-page-enter {
-    animation: page-enter 260ms cubic-bezier(0.25, 0.46, 0.45, 0.94) 10ms both;
+    animation: page-enter 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
   .animate-page-exit {
-    animation: page-exit 200ms cubic-bezier(0.55, 0, 0.45, 1) forwards;
+    animation: page-exit 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
   .animate-fade-in {
-    animation: fade-in 180ms ease-out both;
+    animation: fade-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   .animate-fade-in-delayed {
-    animation: fade-in 180ms ease-out 120ms both;
+    animation: fade-in 180ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
   }
   .animate-scan-line-once {
     animation: scan-line-once 5s linear forwards;
   }
   .animate-progress-bar {
     animation: progress-bar 1.5s ease-in-out infinite;
+  }
+}
+
+/* The scan line is left running on purpose: its end is what moves the flow on */
+@media (prefers-reduced-motion: reduce) {
+  .animate-slide-from-right,
+  .animate-slide-from-left,
+  .animate-page-enter,
+  .animate-fade-in,
+  .animate-fade-in-delayed {
+    animation-duration: 1ms;
+    animation-delay: 0ms;
   }
 }

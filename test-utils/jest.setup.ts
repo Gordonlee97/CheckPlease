@@ -4,4 +4,14 @@ if (typeof globalThis.structuredClone !== 'function') {
   globalThis.structuredClone = <T>(value: T): T => JSON.parse(JSON.stringify(value))
 }
 
+// The jsdom gaps ui-sdk's dialogs touch (its testing guide lists these)
+if (typeof window !== 'undefined') {
+  Element.prototype.getAnimations = () => []
+  Element.prototype.checkVisibility = () => true
+  Element.prototype.scrollIntoView = function () {}
+  HTMLElement.prototype.showPopover = function () {}
+  HTMLElement.prototype.hidePopover = function () {}
+  performance.getEntriesByType ??= () => []
+}
+
 export {}

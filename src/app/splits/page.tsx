@@ -4,9 +4,9 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { listSessions } from '@/lib/storage'
 import type { Session } from '@/lib/types'
-import { Card } from '@/components/ui/Card'
-import { formatMoney } from '@/lib/money'
-import Link from 'next/link'
+import { SplitList } from '@/components/SplitList'
+import { Button } from '@/components/ui/Button'
+import { BackButton, PageTitle } from '@/components/ui/Screen'
 
 const PAGE_SIZE = 20
 
@@ -25,49 +25,28 @@ export default function SplitsPage() {
     setTimeout(() => router.push('/'), 200)
   }
 
-  const shown = sessions.slice(0, visible)
-  const hasMore = visible < sessions.length
-
   return (
-    // The slide starts 20px right; main clips it so a phone can't widen the page to fit
-    <main className="min-h-screen max-w-md mx-auto overflow-x-clip">
-      <div className={`p-6 pb-16 ${exiting ? 'animate-page-exit' : 'animate-page-enter'}`}>
-      <div className="mb-6">
-        <button onClick={handleBack} className="text-text-secondary hover:text-text-primary text-sm">← Back</button>
-      </div>
+    // The exit slides right; main clips it so a phone can't widen the page to fit
+    <main className="mx-auto min-h-dvh max-w-md overflow-x-clip">
+      <div className={`px-5 pt-3 pb-16 ${exiting ? 'animate-page-exit' : 'animate-page-enter'}`}>
+        <div className="mb-3 flex min-h-11 items-center">
+          <BackButton onClick={handleBack} />
+        </div>
 
-      <h1 className="font-display text-4xl tracking-wide text-gold mb-6">All Splits</h1>
+        <PageTitle title="All splits" />
 
-      {sessions.length === 0 ? (
-        <p className="text-text-secondary text-sm">No splits yet.</p>
-      ) : (
-        <>
-          <div className="flex flex-col gap-3">
-            {shown.map(session => (
-              <Link key={session.id} href={`/history?id=${session.id}`}>
-                <Card className="flex items-center justify-between hover:border-gold transition-colors cursor-pointer">
-                  <div>
-                    <p className="text-text-primary font-medium">{session.label ?? 'Unknown Restaurant'}</p>
-                    <p className="text-text-secondary text-xs mt-0.5">
-                      {new Date(session.createdAt).toLocaleDateString()} · {session.people.length} people
-                    </p>
-                  </div>
-                  <span className="text-gold text-sm">{formatMoney(session.total, session.currency)}</span>
-                </Card>
-              </Link>
-            ))}
-          </div>
-
-          {hasMore && (
-            <button
-              onClick={() => setVisible(v => v + PAGE_SIZE)}
-              className="w-full mt-6 text-center text-text-secondary text-sm py-3 border border-border/40 rounded-xl hover:text-text-secondary hover:border-border transition-colors"
-            >
-              Show more
-            </button>
-          )}
-        </>
-      )}
+        {sessions.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-control p-4 text-sm text-text-muted">No splits yet</p>
+        ) : (
+          <>
+            <SplitList sessions={sessions.slice(0, visible)} />
+            {visible < sessions.length && (
+              <Button variant="secondary" fullWidth className="mt-4" onClick={() => setVisible(v => v + PAGE_SIZE)}>
+                Show more
+              </Button>
+            )}
+          </>
+        )}
       </div>
     </main>
   )

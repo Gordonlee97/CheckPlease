@@ -1,10 +1,12 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { decodeSession } from '@/lib/share'
 import { computeSplit } from '@/lib/splitting'
 import type { Session } from '@/lib/types'
 import { SummaryView } from '@/components/steps/SummaryView'
+import { buttonClass } from '@/components/ui/Button'
 
 export default function SharePage() {
   const [session, setSession] = useState<Session | null>(null)
@@ -27,8 +29,10 @@ export default function SharePage() {
 
   if (error) {
     return (
-      <main className="min-h-screen flex items-center justify-center p-6">
-        <p className="text-text-secondary text-center">Invalid or expired link.</p>
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center p-6 text-center">
+        <h1 className="font-display text-[32px] leading-[1.15]">Invalid or expired link</h1>
+        <p className="mt-3 text-sm text-text-secondary">Ask whoever shared it to send the link again</p>
+        <Link href="/" className={buttonClass('primary', 'md', 'mt-8 w-full')}>Go to CheckPlease</Link>
       </main>
     )
   }
@@ -38,7 +42,7 @@ export default function SharePage() {
   const shares = computeSplit(session.people, session.items, session.tax, session.tip, session.total, session.currency)
 
   return (
-    <main className="min-h-screen p-6 pb-32 max-w-md mx-auto">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-6">
       <SummaryView session={session} shares={shares} readOnly />
     </main>
   )
