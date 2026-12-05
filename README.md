@@ -52,8 +52,8 @@ A new split has five steps. A progress bar at the top lets you go back to earlie
 |---|---|
 | **1. Who's splitting?** | Add everyone at the table (at least 2 people). Names you've used before appear as suggestions. You can also load a saved group, add optional Venmo handles, or save this table as a new group. |
 | **2. Scan receipt** | Take a photo of the receipt, or choose one from your gallery. The app reads it in a few seconds. No receipt, or the scan can't read it? Tap **Enter items manually** and type the items yourself. |
-| **3. Review items** | Check the items, prices, restaurant name, tax, tip, and currency (read from the receipt; correct it with the selector if it's wrong). Items marked ⚠ were hard to read, so double-check those. Fix anything that's wrong, remove extra lines, or add missing items. The total updates as you edit. An item the scan couldn't price is outlined in red — type the price or delete the row, since you can't continue while one is unfinished. |
-| **4. Assign items** | Tap a person's name under each item to assign it to them. Tap several names for a shared item, or **All** for something everyone shared. **Split equally between everyone** assigns every item to the whole table. You can't continue until every item is assigned. Unassigned items are outlined in red. |
+| **3. Review items** | Check the items, prices, restaurant name, tax, tip, and currency (read from the receipt; correct it with the selector if it's wrong). Items marked **Check this price** were hard to read, so double-check those. Fix anything that's wrong, remove extra lines, or add missing items. The total updates as you edit. An item the scan couldn't price is flagged — type the price or delete the row, since you can't continue while one is unfinished. |
+| **4. Assign items** | Tap a person's name under each item to assign it to them. Tap several names for a shared item, or **Everyone** for something the table shared. **Split everything equally** assigns every item to the whole table. Running totals and a count of assigned items stay pinned at the top. **Clear** removes every assignment and becomes **Undo** until you tap something else. You can't continue until every item is assigned. Unassigned items have a dashed outline and read **Not assigned yet**. |
 | **5. Totals** | See each person's total and what's in it. Tap **Share link** or **Copy text** to send results, **Show QR code** to let people at the table scan it, or **Request on Venmo** next to a person. Tap **Done** to save the split to your history. |
 
 **Tip:** Tap **Add your Venmo** at the top of the home screen to save your own handle. It's added to the end of the copied text so people know where to pay you.
@@ -118,6 +118,7 @@ The button opens the Venmo app, so it only works on a phone with Venmo installed
 |---|---|
 | Framework | [Next.js](https://nextjs.org) 16 (App Router), React 19, TypeScript |
 | Styling | Tailwind CSS v4 |
+| UI behavior | [ui-sdk](https://ui-sdk.dev) (buttons, toggles, dialogs, bottom sheets, progress); [lucide](https://lucide.dev) icons |
 | Receipt OCR (primary) | Azure AI Document Intelligence, `prebuilt-receipt` model |
 | Receipt OCR (fallback) | Claude Opus 5 vision + structured outputs via `@anthropic-ai/sdk` |
 | Rate limiting | [`@upstash/ratelimit`](https://github.com/upstash/ratelimit-js) + Upstash Redis on `/api/scan` |
@@ -163,7 +164,7 @@ Put these in `.env.local`. All `.env*` files are gitignored.
 | `NEXT_PUBLIC_SCAN_API_URL` | Client | No | Full URL of the scan endpoint. Defaults to `/api/scan`. Only needed if the client is served somewhere without the API route. |
 | `NEXT_PUBLIC_SHARE_BASE_URL` | Client | No | Base URL used in share links. Defaults to `window.location.origin`. |
 
-If the Azure variables aren't set, every scan goes straight to Claude. The app still works, but it's slower and item confidence warnings (⚠) won't appear.
+If the Azure variables aren't set, every scan goes straight to Claude. The app still works, but it's slower and item confidence warnings won't appear.
 
 If the Upstash variables aren't set, scanning still works but **nothing is rate limited**, and a warning is logged at startup. `KV_REST_API_URL` / `KV_REST_API_TOKEN` also work: those are the names Vercel's Upstash marketplace integration injects.
 
@@ -199,7 +200,9 @@ src/
 │   └── api/scan/route.ts     # POST /api/scan: OCR proxy (Azure → Claude fallback)
 ├── components/
 │   ├── steps/                # AddPeople, Scan, Review, Assign, SummaryView
-│   ├── ui/                   # Button, Card, Input
+│   ├── ui/                   # Button, Input, ConfirmDialog, Sheet, Receipt, Screen, PageLoading
+│   ├── GroupList.tsx, SplitList.tsx, PersonRow.tsx, ShareButtons.tsx
+│   ├── DiscardDraftPrompt.tsx
 │   └── ProgressBar.tsx
 └── lib/
     ├── types.ts              # Session, Person, Item, ScanResult
@@ -243,7 +246,7 @@ flowchart LR
 2. The route checks the per-IP rate limit (`src/lib/rateLimit.ts`, 10 scans/hour, sliding window) before reading the body, and returns `429` with `Retry-After` when it's exceeded.
 3. It submits the image to Azure's `prebuilt-receipt` model and polls the operation with exponential backoff (up to about 20 polls).
 4. If Azure isn't configured, fails, or returns fewer than 2 items, the route sends the image to Claude Opus 5. A Zod schema passed as `output_config.format` constrains the reply, so no JSON is parsed out of free text. Server-side refusal fallbacks are enabled; a refusal that survives them is treated as an unreadable receipt.
-5. When Azure succeeds but flags any item below 0.8 confidence, Claude re-reads the same photo and its price is used for those items only (`reconcileLowConfidence`). Agreement clears the ⚠; disagreement keeps it. A failure here is logged and Azure's result still stands.
+5. When Azure succeeds but flags any item below 0.8 confidence, Claude re-reads the same photo and its price is used for those items only (`reconcileLowConfidence`). Agreement clears the warning; disagreement keeps it. A failure here is logged and Azure's result still stands.
 6. The response is a `ScanResult`: `{ label, items[{ name, price, confidence? }], subtotal, tax, tip, total }`. The route returns `422` if neither service can read the receipt.
 
 API keys stay on the server. CORS is limited to an allowlist in `route.ts` (localhost, `capacitor://localhost`, and the production domain).

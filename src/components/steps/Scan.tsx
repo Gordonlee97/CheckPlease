@@ -1,9 +1,11 @@
 'use client'
 
 import { useRef, useState, useEffect, useImperativeHandle, type Ref } from 'react'
+import { Camera, Image as ImageIcon, Keyboard, TriangleAlert } from 'lucide-react'
 import type { ScanResult } from '@/lib/types'
 import { resizeImage, dataUrlToBase64 } from '@/lib/imageUtils'
 import { Button } from '@/components/ui/Button'
+import { PageTitle } from '@/components/ui/Screen'
 
 interface Props {
   initialFile?: File
@@ -100,36 +102,29 @@ export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, on
 
   // Picking a new photo from here replaces any scan still running
   const retakeButtons = (
-      <div className="flex gap-2">
-        <button
-          onClick={() => cameraRef.current?.click()}
-          className="flex-1 rounded-2xl border border-dashed border-border bg-surface flex items-center justify-center py-3 gap-2 text-text-secondary text-sm active:border-gold transition-colors"
-        >
-          📷 Retake
-        </button>
-        <button
-          onClick={() => galleryRef.current?.click()}
-          className="flex-1 rounded-2xl border border-dashed border-border bg-surface flex items-center justify-center py-3 gap-2 text-text-secondary text-sm active:border-gold transition-colors"
-        >
-          🖼 Gallery
-        </button>
-      </div>
+    <div className="grid grid-cols-2 gap-2">
+      <Button variant="secondary" onClick={() => cameraRef.current?.click()}>
+        <Camera aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
+        Retake
+      </Button>
+      <Button variant="secondary" onClick={() => galleryRef.current?.click()}>
+        <ImageIcon aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
+        Gallery
+      </Button>
+    </div>
   )
 
   // Not offered while scanning, so a late scan result can't overwrite typed items
-  const manualEntryLink = onManualEntry && (
-    <button
-      onClick={onManualEntry}
-      className="w-full text-center text-text-secondary text-sm py-2 hover:text-text-secondary transition-colors"
-    >
+  const manualEntryButton = onManualEntry && (
+    <Button variant="quiet" fullWidth onClick={onManualEntry}>
+      <Keyboard aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
       Enter items manually
-    </button>
+    </Button>
   )
 
   return (
     <div>
-      <h1 className="font-display text-4xl tracking-wide text-gold mb-1">Scan Receipt</h1>
-      <p className="text-text-secondary text-sm mb-6">Take a photo or upload from your gallery.</p>
+      <PageTitle title="Scan the receipt">Lay it flat and fit the whole check in the frame</PageTitle>
 
       {/* Two separate inputs — capture forces camera; no capture goes to gallery */}
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden"
@@ -141,19 +136,20 @@ export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, on
       {status === 'idle' && !selectedFile && (
         <div className="flex flex-col gap-3">
           <button
+            type="button"
             onClick={() => cameraRef.current?.click()}
-            className="w-full rounded-2xl border-2 border-dashed border-border bg-surface flex flex-col items-center justify-center py-12 gap-3 active:border-gold transition-colors"
+            className="group flex w-full flex-col items-center gap-4 rounded-2xl border border-dashed border-control bg-surface py-16 transition-colors hover:border-gold hover:bg-raised"
           >
-            <span className="text-4xl">📷</span>
-            <span className="text-text-secondary text-sm">Take a photo</span>
+            <span className="grid size-16 place-items-center rounded-full bg-gold text-ink transition-transform group-active:scale-95">
+              <Camera aria-hidden="true" className="size-7" strokeWidth={1.5} />
+            </span>
+            <span className="font-medium">Take a photo</span>
           </button>
-          <button
-            onClick={() => galleryRef.current?.click()}
-            className="w-full rounded-2xl border border-dashed border-border bg-surface flex items-center justify-center py-3 gap-2 text-text-secondary text-sm active:border-gold transition-colors"
-          >
-            🖼 Choose from gallery
-          </button>
-          {manualEntryLink}
+          <Button variant="secondary" fullWidth onClick={() => galleryRef.current?.click()}>
+            <ImageIcon aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
+            Choose from gallery
+          </Button>
+          {manualEntryButton}
         </div>
       )}
 
@@ -161,18 +157,14 @@ export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, on
       {status === 'idle' && selectedFile && (
         <div className="flex flex-col gap-3">
           {previewUrl && (
-            <div className="rounded-2xl overflow-hidden border border-border">
+            <div className="overflow-hidden rounded-2xl border border-border bg-surface">
               {/* eslint-disable-next-line @next/next/no-img-element -- local blob: URL; next/image can't optimize it */}
-              <img
-                src={previewUrl}
-                alt="Receipt preview"
-                className="w-full object-contain max-h-72"
-              />
+              <img src={previewUrl} alt="Receipt preview" className="max-h-72 w-full object-contain" />
             </div>
           )}
-          <p className="text-text-secondary text-xs text-center truncate px-2">{selectedFile.name}</p>
+          <p className="truncate px-2 text-center text-xs text-text-muted">{selectedFile.name}</p>
           {retakeButtons}
-          {manualEntryLink}
+          {manualEntryButton}
         </div>
       )}
 
@@ -180,30 +172,22 @@ export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, on
       {status === 'scanning' && (
         <div className="flex flex-col gap-3">
           {previewUrl && (
-            <div className="rounded-2xl overflow-hidden border border-gold/20 relative" style={{ minHeight: 120 }}>
+            <div className="relative overflow-hidden rounded-2xl border border-border bg-surface" style={{ minHeight: 120 }}>
               {/* eslint-disable-next-line @next/next/no-img-element -- local blob: URL; next/image can't optimize it */}
-              <img
-                src={previewUrl}
-                alt="Receipt preview"
-                className="w-full object-contain max-h-72 opacity-40"
-              />
-              {/* Thin white scan line — linear, single pass, navigates only after this fires */}
+              <img src={previewUrl} alt="Receipt preview" className="max-h-72 w-full object-contain opacity-50" />
+              {/* Thin scan line — linear, single pass, navigates only after this fires */}
               <div
                 key={scanRun}
-                className="animate-scan-line-once absolute left-0 right-0 h-px pointer-events-none"
+                className="animate-scan-line-once pointer-events-none absolute right-0 left-0 h-0.5 bg-gold"
                 onAnimationEnd={() => setAnimDone(true)}
-                style={{
-                  background: 'rgba(255,255,255,0.9)',
-                  boxShadow: '0 0 6px 3px rgba(255,255,255,0.28), 0 0 1px 0px rgba(255,255,255,0.85)',
-                }}
               />
             </div>
           )}
           {/* Indeterminate progress bar */}
-          <div className="relative h-0.5 bg-border rounded-full overflow-hidden">
-            <div className="animate-progress-bar absolute top-0 bottom-0 left-0 w-1/3 bg-gold/70 rounded-full" />
+          <div className="relative h-1 overflow-hidden rounded-full bg-raised">
+            <div className="animate-progress-bar absolute top-0 bottom-0 left-0 w-1/3 rounded-full bg-gold" />
           </div>
-          <p role="status" className="text-text-secondary text-sm text-center">
+          <p role="status" className="text-center text-sm text-text-secondary">
             {pendingResult ? 'Almost done…' : 'Reading receipt…'}
           </p>
           {retakeButtons}
@@ -211,21 +195,22 @@ export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, on
       )}
 
       {status === 'error' && (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
           {previewUrl && (
-            <div className="rounded-2xl overflow-hidden border border-red-900 opacity-60">
+            <div className="overflow-hidden rounded-2xl border border-border bg-surface opacity-60">
               {/* eslint-disable-next-line @next/next/no-img-element -- local blob: URL; next/image can't optimize it */}
-              <img src={previewUrl} alt="Receipt preview" className="w-full object-contain max-h-48" />
+              <img src={previewUrl} alt="Receipt preview" className="max-h-48 w-full object-contain" />
             </div>
           )}
-          <div role="alert" className="rounded-2xl border border-red-900 bg-surface p-6 text-center">
-            <p className="text-red-400 text-sm mb-1">Could not read receipt</p>
-            <p className="text-text-secondary text-xs">{errorMsg}</p>
+          <div role="alert" className="flex gap-3 rounded-2xl border border-danger bg-surface p-4">
+            <TriangleAlert aria-hidden="true" className="mt-0.5 size-[18px] shrink-0 text-danger" strokeWidth={1.5} />
+            <div>
+              <p className="font-medium">Could not read receipt</p>
+              <p className="mt-1 text-sm text-text-secondary">{errorMsg}</p>
+            </div>
           </div>
           {retakeButtons}
-          {onManualEntry && (
-            <Button fullWidth variant="ghost" onClick={onManualEntry}>Enter items manually</Button>
-          )}
+          {manualEntryButton}
         </div>
       )}
     </div>

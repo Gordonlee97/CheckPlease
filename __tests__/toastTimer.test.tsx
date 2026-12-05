@@ -58,7 +58,7 @@ const click = async (sel: string) => {
 describe('share toasts', () => {
   it('shows a toast and clears it after the timeout', async () => {
     await click('[data-share]')
-    expect(toastText()).toBe('Link copied to clipboard!')
+    expect(toastText()).toBe('Link copied to clipboard')
 
     act(() => { jest.advanceTimersByTime(2500) })
     expect(toastText()).toBe('')
@@ -69,11 +69,11 @@ describe('share toasts', () => {
     act(() => { jest.advanceTimersByTime(2000) })   // first toast nearly expired
 
     await click('[data-copy]')
-    expect(toastText()).toBe('Copied to clipboard!')
+    expect(toastText()).toBe('Copied to clipboard')
 
     // The first toast's timer would have fired here and blanked the second
     act(() => { jest.advanceTimersByTime(500) })
-    expect(toastText()).toBe('Copied to clipboard!')
+    expect(toastText()).toBe('Copied to clipboard')
 
     act(() => { jest.advanceTimersByTime(2000) })   // its own full 2500ms
     expect(toastText()).toBe('')

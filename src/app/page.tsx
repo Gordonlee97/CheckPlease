@@ -1,19 +1,27 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent, type MouseEvent } from 'react'
 import Link from 'next/link'
+import { DrawerClose } from '@ui-sdk/react/drawer'
+import { AtSign, Check, ChevronRight, Plus } from 'lucide-react'
 import { listSessions } from '@/lib/storage'
 import { useSavedGroups } from '@/lib/savedGroups'
 import { useDraft } from '@/lib/draft'
-import { formatMoney } from '@/lib/money'
 import { useMyVenmoHandle, setMyVenmoHandle } from '@/lib/userSettings'
 import type { Session } from '@/lib/types'
-import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
+import { Button, buttonClass } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
+import { Receipt } from '@/components/ui/Receipt'
+import { ActionBar } from '@/components/ui/Screen'
+import { Sheet } from '@/components/ui/Sheet'
 import { DiscardDraftPrompt } from '@/components/DiscardDraftPrompt'
+import { GroupList } from '@/components/GroupList'
+import { SplitList } from '@/components/SplitList'
 
 const GROUPS_ON_HOME = 3
 const SPLITS_ON_HOME = 3
+
+const HOW_IT_WORKS = ['Add who’s at the table', 'Photograph the receipt', 'Tap who had what']
 
 function timeAgo(iso: string): string {
   const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60000)
@@ -25,191 +33,172 @@ function timeAgo(iso: string): string {
   return `${days} day${days !== 1 ? 's' : ''} ago`
 }
 
+function VenmoSetting() {
+  const handle = useMyVenmoHandle() ?? ''
+  const [open, setOpen] = useState(false)
+  const [value, setValue] = useState('')
+
+  function toggle(next: boolean) {
+    if (next) setValue(handle ? `@${handle}` : '')
+    setOpen(next)
+  }
+
+  function save(event: FormEvent) {
+    event.preventDefault()
+    setMyVenmoHandle(value)
+    setOpen(false)
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={toggle}
+      triggerClassName={buttonClass('secondary', 'sm', 'min-w-0')}
+      trigger={<>
+        {handle
+          ? <AtSign aria-hidden="true" className="size-4 shrink-0 text-text-muted" strokeWidth={1.5} />
+          : <Plus aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.5} />}
+        {handle && <span className="sr-only">Your Venmo: </span>}
+        <span className="truncate">{handle || 'Add your Venmo'}</span>
+      </>}
+      title="Your Venmo"
+      description="Added to the end of copied totals, so friends know where to pay you"
+      initialFocus="#my-venmo"
+    >
+      <form onSubmit={save} className="mt-4">
+        <label htmlFor="my-venmo" className="mb-2 block text-sm text-text-secondary">Venmo handle</label>
+        <Input
+          id="my-venmo"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="@yourhandle"
+          value={value}
+          onChange={e => setValue(e.target.value)}
+        />
+        <div className="mt-6 grid grid-cols-2 gap-3">
+          <DrawerClose className={buttonClass('secondary')}>Cancel</DrawerClose>
+          <Button type="submit">Save</Button>
+        </div>
+      </form>
+    </Sheet>
+  )
+}
+
+function SectionHeading({ title, href, action }: { title: string; href?: string; action: string }) {
+  return (
+    <div className="mb-2 flex min-h-11 items-center justify-between">
+      <h2 className="text-sm font-medium text-text-secondary">{title}</h2>
+      {href && <Link href={href} className={buttonClass('quiet', 'sm', '-mr-3')}>{action}</Link>}
+    </div>
+  )
+}
+
 export default function Home() {
   const [sessions, setSessions] = useState<Session[]>([])
   const groups = useSavedGroups()
   const draft = useDraft()
   // A link into /new held back until the user agrees to discard their draft
   const [pendingHref, setPendingHref] = useState<string | null>(null)
-  const venmoHandle = useMyVenmoHandle() ?? ''
-  const [editingVenmo, setEditingVenmo] = useState(false)
-  const [venmoInput, setVenmoInput] = useState('')
 
   useEffect(() => {
     // Async IndexedDB read: nothing to hand useSyncExternalStore synchronously
     listSessions().then(setSessions)
   }, [])
 
-  function saveVenmo() {
-    setMyVenmoHandle(venmoInput)
-    setEditingVenmo(false)
+  function holdIfDraft(event: MouseEvent, href: string) {
+    if (!draft) return
+    event.preventDefault()
+    setPendingHref(href)
   }
-
-  function startEditVenmo() {
-    setVenmoInput(venmoHandle ? `@${venmoHandle}` : '')
-    setEditingVenmo(true)
-  }
-
-  const recentGroups = groups.slice(0, GROUPS_ON_HOME)
-  const recentSessions = sessions.slice(0, SPLITS_ON_HOME)
 
   return (
-    <>
-      <main className="min-h-screen p-6 max-w-md mx-auto pb-32">
-        <div className="mb-1">
-          <div className="flex items-start justify-between">
-            <h1 className="font-display text-3xl text-gold">CheckPlease</h1>
-            {!editingVenmo && (
-              <button onClick={startEditVenmo} className="text-text-secondary text-xs hover:text-text-secondary transition-colors pt-1">
-                {venmoHandle ? `@${venmoHandle}` : 'Add your Venmo'}
-              </button>
-            )}
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col">
+      <main className="flex-1 px-5 pt-5 pb-8">
+        <header className="mb-8 flex min-h-11 items-center justify-between gap-3">
+          <div className="flex shrink-0 items-center gap-2">
+            <span aria-hidden="true" className="grid size-7 place-items-center rounded-full border-2 border-gold text-gold">
+              <Check className="size-3.5" strokeWidth={3} />
+            </span>
+            <p className="font-display text-xl">CheckPlease</p>
           </div>
-          {editingVenmo && (
-            <div className="flex items-center gap-2 mt-1.5">
-              <input
-                autoFocus
-                type="text"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                placeholder="@yourhandle"
-                value={venmoInput}
-                onChange={e => setVenmoInput(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') saveVenmo()
-                  if (e.key === 'Escape') setEditingVenmo(false)
-                }}
-                className="flex-1 min-w-0 bg-transparent text-sm text-text-primary placeholder:text-text-secondary outline-none border-b border-gold/50 pb-0.5 text-right"
-              />
-              <button onClick={saveVenmo} className="text-gold text-xs shrink-0">Save</button>
-            </div>
-          )}
-        </div>
-        <div className="mb-8" />
+          <VenmoSetting />
+        </header>
+
+        <h1 className="mb-8 font-display text-[32px] leading-[1.15] text-balance">Split the check by what each person had</h1>
 
         {/* Unfinished split — offered, never resumed behind the user's back */}
         {draft && (
-          <Link href="/new?resume=1" className="block mb-8">
-            <Card className="flex items-center justify-between py-3 border-gold/40 hover:border-gold transition-colors cursor-pointer">
-              <div className="min-w-0">
-                <p className="text-gold text-sm font-medium">Resume split · {timeAgo(draft.savedAt)}</p>
-                <p className="text-text-secondary text-xs mt-0.5 truncate">
-                  {[
-                    draft.label,
-                    draft.people.map(p => p.name).join(', ') || 'No one added yet',
-                    draft.items.length > 0 && `${draft.items.length} item${draft.items.length !== 1 ? 's' : ''}`,
-                  ].filter(Boolean).join(' · ')}
-                </p>
-              </div>
-              <span className="text-gold text-sm shrink-0 ml-3">→</span>
-            </Card>
+          <Link href="/new?resume=1" className="mb-8 flex items-center gap-3 rounded-2xl border border-gold bg-surface p-4 transition-colors hover:bg-raised">
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">Resume split</p>
+              <p className="mt-1 truncate text-sm text-text-secondary">
+                {[
+                  draft.label,
+                  draft.people.map(p => p.name).join(', ') || 'No one added yet',
+                  draft.items.length > 0 && `${draft.items.length} item${draft.items.length !== 1 ? 's' : ''}`,
+                ].filter(Boolean).join(' · ')}
+              </p>
+              <p className="mt-1 text-xs text-text-muted">Saved {timeAgo(draft.savedAt)}</p>
+            </div>
+            <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-gold" strokeWidth={1.5} />
           </Link>
         )}
 
-        {/* Groups */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-text-secondary text-xs uppercase tracking-widest">Groups</h2>
-            <Link href="/groups/edit?id=new" className="border border-border/60 rounded-lg px-3 py-1 text-xs text-text-secondary hover:border-border hover:text-text-secondary transition-colors">
-              + New
-            </Link>
-          </div>
+        {sessions.length === 0 && (
+          <Receipt className="mb-8">
+            <h2 className="font-display text-xl">How it works</h2>
+            <ol className="mt-3 divide-y divide-dashed divide-ink/25">
+              {HOW_IT_WORKS.map((step, i) => (
+                <li key={step} className="flex items-baseline gap-3 py-3 text-sm">
+                  <span className="w-4 shrink-0 text-ink-soft tabular-nums">{i + 1}</span>
+                  {step}
+                </li>
+              ))}
+            </ol>
+            <p className="mt-3 text-xs text-ink-soft">Tax and tip are shared in proportion to what each person ordered</p>
+          </Receipt>
+        )}
 
-          {recentGroups.length > 0 ? (
+        {sessions.length > 0 && (
+          <section className="mb-6">
+            <SectionHeading title="Recent splits" href={sessions.length > SPLITS_ON_HOME ? '/splits' : undefined} action="All splits" />
+            <SplitList sessions={sessions.slice(0, SPLITS_ON_HOME)} />
+          </section>
+        )}
+
+        <section>
+          <SectionHeading title="Groups" href="/groups/edit?id=new" action="New group" />
+          {groups.length > 0 ? (
             <>
-              <div className="flex flex-col gap-2">
-                {recentGroups.map(group => (
-                  <div key={group.id} className="flex items-center gap-2">
-                    <Link
-                      href={`/new?group=${group.id}`}
-                      className="flex-1 min-w-0"
-                      onClick={e => {
-                        if (!draft) return
-                        e.preventDefault()
-                        setPendingHref(`/new?group=${group.id}`)
-                      }}
-                    >
-                      <Card className="flex items-center justify-between py-3 hover:border-gold transition-colors cursor-pointer">
-                        <div className="min-w-0">
-                          <p className="text-text-primary font-medium">{group.name}</p>
-                          <p className="text-text-secondary text-xs mt-0.5 truncate">
-                            {group.people.map(p => p.name).join(', ')}
-                          </p>
-                        </div>
-                        <div className="flex -space-x-1 shrink-0 ml-3">
-                          {group.people.slice(0, 4).map((p, i) => (
-                            <div key={i} className="w-5 h-5 rounded-full border border-bg" style={{ backgroundColor: p.color }} />
-                          ))}
-                        </div>
-                      </Card>
-                    </Link>
-                    <Link href={`/groups/edit?id=${group.id}`} className="text-text-secondary hover:text-text-primary text-xs transition-colors px-1 shrink-0">
-                      Edit
-                    </Link>
-                  </div>
-                ))}
-              </div>
+              <GroupList groups={groups.slice(0, GROUPS_ON_HOME)} onPick={holdIfDraft} />
               {groups.length > GROUPS_ON_HOME && (
-                <div className="flex justify-center mt-3">
-                  <Link href="/groups" className="border border-border/60 rounded-lg px-4 py-1.5 text-xs text-text-secondary hover:border-border hover:text-text-secondary transition-colors">
-                    More groups →
-                  </Link>
-                </div>
+                <Link href="/groups" className={buttonClass('quiet', 'sm', 'mt-2 w-full')}>All groups</Link>
               )}
             </>
           ) : (
-            <p className="text-text-secondary text-sm ml-4">Save your frequent dining crew for faster splits.</p>
+            <p className="rounded-2xl border border-dashed border-control p-4 text-sm text-text-muted">
+              Save the people you eat with often and start a split in one tap
+            </p>
           )}
-        </div>
-
-        {/* Recent splits */}
-        {sessions.length > 0 && (
-          <div>
-            <h2 className="text-text-secondary text-xs uppercase tracking-widest mb-3">Recent Splits</h2>
-            <div className="flex flex-col gap-3">
-              {recentSessions.map(session => (
-                <Link key={session.id} href={`/history?id=${session.id}`}>
-                  <Card className="flex items-center justify-between hover:border-gold transition-colors cursor-pointer">
-                    <div>
-                      <p className="text-text-primary font-medium">{session.label ?? 'Unknown Restaurant'}</p>
-                      <p className="text-text-secondary text-xs mt-0.5">
-                        {new Date(session.createdAt).toLocaleDateString()} · {session.people.length} people
-                      </p>
-                    </div>
-                    <span className="text-gold text-sm">{formatMoney(session.total, session.currency)}</span>
-                  </Card>
-                </Link>
-              ))}
-            </div>
-            {sessions.length > SPLITS_ON_HOME && (
-              <div className="flex justify-center mt-3">
-                <Link href="/splits" className="border border-border/60 rounded-lg px-4 py-1.5 text-xs text-text-secondary hover:border-border hover:text-text-secondary transition-colors">
-                  More splits →
-                </Link>
-              </div>
-            )}
-          </div>
-        )}
-
-        {sessions.length === 0 && groups.length === 0 && (
-          <p className="text-center text-text-secondary text-sm mt-8">No splits yet — start one!</p>
-        )}
+        </section>
       </main>
 
-      <div className="fixed bottom-0 left-0 right-0 pt-10 pb-6-safe bg-gradient-to-t from-bg to-transparent pointer-events-none">
-        <div className="max-w-md mx-auto px-6 pointer-events-auto">
-          {draft && pendingHref ? (
-            <DiscardDraftPrompt href={pendingHref} onCancel={() => setPendingHref(null)} />
-          ) : draft ? (
-            <Button fullWidth onClick={() => setPendingHref('/new')}>+ New Split</Button>
-          ) : (
-            <Link href="/new">
-              <Button fullWidth>+ New Split</Button>
-            </Link>
-          )}
-        </div>
-      </div>
-    </>
+      <ActionBar>
+        {draft ? (
+          <Button fullWidth onClick={() => setPendingHref('/new')}>
+            <Plus aria-hidden="true" className="size-[18px]" strokeWidth={2} />
+            New split
+          </Button>
+        ) : (
+          <Link href="/new" className={buttonClass('primary', 'md', 'w-full')}>
+            <Plus aria-hidden="true" className="size-[18px]" strokeWidth={2} />
+            New split
+          </Link>
+        )}
+      </ActionBar>
+
+      {draft && pendingHref && <DiscardDraftPrompt href={pendingHref} onCancel={() => setPendingHref(null)} />}
+    </div>
   )
 }

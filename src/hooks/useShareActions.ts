@@ -38,7 +38,7 @@ export function useShareActions(session: Session, shares: PersonShare[]) {
           if (err instanceof DOMException && err.name === 'AbortError') return
         }
       }
-      try { await navigator.clipboard.writeText(url); showToast('Link copied to clipboard!') }
+      try { await navigator.clipboard.writeText(url); showToast('Link copied to clipboard') }
       catch { showToast('Could not copy link') }
     } finally {
       setSharing(false)
@@ -50,7 +50,7 @@ export function useShareActions(session: Session, shares: PersonShare[]) {
     setSharing(true)
     try {
       const text = buildPlainText(session, shares, getMyVenmoHandle())
-      try { await navigator.clipboard.writeText(text); showToast('Copied to clipboard!') }
+      try { await navigator.clipboard.writeText(text); showToast('Copied to clipboard') }
       catch { showToast('Could not copy text') }
     } finally {
       setSharing(false)

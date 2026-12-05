@@ -67,7 +67,7 @@ describe('shareLink with a native share sheet', () => {
     await act(() => actions.shareLink())
 
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('/share#'))
-    expect(actions.toast).toBe('Link copied to clipboard!')
+    expect(actions.toast).toBe('Link copied to clipboard')
   })
 
   it('shows no toast after a successful share', async () => {
@@ -87,6 +87,6 @@ describe('shareLink without a native share sheet', () => {
     await act(() => actions.shareLink())
 
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('/share#'))
-    expect(actions.toast).toBe('Link copied to clipboard!')
+    expect(actions.toast).toBe('Link copied to clipboard')
   })
 })
