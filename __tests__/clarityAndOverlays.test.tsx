@@ -43,11 +43,24 @@ const items: Item[] = [
 const assign = <Assign people={people} items={items} tax={0} tip={0} total={32} onDone={jest.fn()} />
 
 describe('Assign clarity', () => {
+  const progress = () => container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuetext')
+
   it('says how many items have someone on them', async () => {
     await render(assign)
-    expect(container.textContent).toContain('0 of 2 items assigned')
+    expect(progress()).toBe('0 of 2 items assigned')
     await click(byLabel('Alex — Burger'))
-    expect(container.textContent).toContain('1 of 2 items assigned')
+    expect(progress()).toBe('1 of 2 items assigned')
+  })
+
+  // A wrapping row let a growing amount push a name onto a new line, so the
+  // totals jumped; each person gets a fixed column and a one-line amount instead
+  it('keeps each running total in its own column so names never reflow', async () => {
+    await render(assign)
+    const cell = container.querySelector('[data-testid="running-total"]')!
+    expect(cell.parentElement?.className).toContain('grid-flow-col')
+    expect(cell.parentElement?.className).not.toContain('flex-wrap')
+    expect(cell.querySelector('.truncate')?.textContent).toBe('Alex')
+    expect(cell.lastElementChild?.className).toContain('whitespace-nowrap')
   })
 
   // A progress bar's children aren't read out, so the count must be its value
@@ -61,7 +74,7 @@ describe('Assign clarity', () => {
     await render(assign)
     await click(byLabel('Alex — Burger'))
     await click(button('Clear'))
-    expect(container.textContent).toContain('0 of 2 items assigned')
+    expect(progress()).toBe('0 of 2 items assigned')
     await click(button('Undo'))
     expect(byLabel('Alex — Burger')?.getAttribute('aria-pressed')).toBe('true')
   })
