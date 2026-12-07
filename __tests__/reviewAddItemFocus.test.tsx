@@ -24,7 +24,7 @@ afterEach(() => {
 
 const items: Item[] = [{ id: '1', name: 'Tacos', price: 12, assignedTo: [] }]
 
-const nameInputs = () => [...container.querySelectorAll<HTMLInputElement>('input[aria-label="Item name"]')]
+const nameInputs = () => [...container.querySelectorAll<HTMLTextAreaElement>('[aria-label="Item name"]')]
 const addItemButton = () => [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Add item'))!
 
 describe('Review: + Add item', () => {

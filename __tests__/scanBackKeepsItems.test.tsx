@@ -50,8 +50,8 @@ afterEach(() => {
 const button = (text: string) =>
   [...container.querySelectorAll('button')].find(b => b.textContent?.includes(text)) as HTMLButtonElement | undefined
 
-function typeInto(input: HTMLInputElement, value: string) {
-  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
+function typeInto(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')!.set!
   act(() => {
     setter.call(input, value)
     input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -77,7 +77,7 @@ async function scanLineEnd() {
 }
 
 const itemNames = () =>
-  [...container.querySelectorAll('input')].map(i => i.value)
+  [...container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')].map(i => i.value)
 
 describe('coming back to the Scan step after scanning', () => {
   it('keeps edited items when moving forward again, without rescanning', async () => {
@@ -89,7 +89,7 @@ describe('coming back to the Scan step after scanning', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
     // On Review: fix a misread name
-    const tacos = [...container.querySelectorAll('input')].find(i => i.value === 'Tacos')!
+    const tacos = [...container.querySelectorAll('textarea')].find(i => i.value === 'Tacos')!
     typeInto(tacos, 'Fish tacos')
 
     act(() => button('Back')!.click())

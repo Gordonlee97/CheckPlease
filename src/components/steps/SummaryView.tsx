@@ -98,7 +98,7 @@ function ShareRow({ share, index, session }: ShareRowProps) {
 }
 
 export function SummaryView({ session, shares, readOnly = false, onDone, ref, onReadyChange }: Props) {
-  const { toast, sharing, shareLink, copyText } = useShareActions(session, shares)
+  const { toast, toastId, sharing, shareLink, copyText } = useShareActions(session, shares)
   const [qr, setQr] = useState<{ image: QrImage | null } | null>(null)
   const [qrOpen, setQrOpen] = useState(false)
 
@@ -143,9 +143,10 @@ export function SummaryView({ session, shares, readOnly = false, onDone, ref, on
             trigger={<><QrCode aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />Show QR code</>}
             title="Scan to open this split"
           >
-            <div className="mt-4 flex min-h-56 flex-col items-center justify-center gap-3">
+            {/* One live region throughout, so the result is announced when it lands */}
+            <div role="status" className="mt-4 flex min-h-56 flex-col items-center justify-center gap-3">
               {!qr ? (
-                <p role="status" className="text-sm text-text-secondary">Making QR code…</p>
+                <p className="text-sm text-text-secondary">Making QR code…</p>
               ) : qr.image ? (
                 <>
                   {/* Rendered 1:1 — CSS scaling smooths module edges and stops dense
@@ -176,7 +177,7 @@ export function SummaryView({ session, shares, readOnly = false, onDone, ref, on
           <ActionBar className="-mx-5 mt-auto">
             <ShareButtons sharing={sharing} onShare={shareLink} onCopy={copyText} />
           </ActionBar>
-          <Toast message={toast} />
+          <Toast message={toast} id={toastId} />
         </>
       )}
     </>

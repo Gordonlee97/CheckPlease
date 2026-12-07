@@ -304,7 +304,7 @@ export default function NewSplitPage() {
   const shares = step === 'summary'
     ? computeSplit(draft.people, draft.items, draft.tax, draft.tip, draft.total, draft.currency)
     : []
-  const { toast, sharing, shareLink, copyText } = useShareActions(session, shares)
+  const { toast, toastId, sharing, shareLink, copyText } = useShareActions(session, shares)
 
   let actions: React.ReactNode = null
   if (step === 'summary') {
@@ -429,7 +429,7 @@ export default function NewSplitPage() {
       {/* Below the scroller, never inside the sliding wrapper: a transform would unpin it */}
       {actions && <ActionBar>{actions}</ActionBar>}
 
-      <Toast message={toast} />
+      <Toast message={toast} id={toastId} />
     </main>
   )
 }

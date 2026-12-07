@@ -33,7 +33,8 @@ export function PageTitle({ title, children }: { title: string; children?: React
   )
 }
 
-export function Toast({ message }: { message: string | null }) {
+// A new id puts the bubble in as a new node, so a repeated message is announced
+export function Toast({ message, id }: { message: string | null; id?: number }) {
   // Held on to so the words stay put while the bubble fades out
   const [shown, setShown] = useState(message)
   if (message && message !== shown) setShown(message)
@@ -41,7 +42,7 @@ export function Toast({ message }: { message: string | null }) {
   return (
     <div role="status">
       {shown && (
-        <div className={cn(
+        <div key={id} className={cn(
           'fixed inset-x-0 bottom-40 z-50 mx-auto w-max max-w-[calc(100%-2rem)] animate-rise rounded-[10px] bg-paper px-4 py-3 text-sm font-medium text-ink shadow-lg',
           'transition-[opacity,visibility,translate] duration-200 ease-soft motion-reduce:transition-none',
           !message && 'invisible translate-y-2 opacity-0'

@@ -4,7 +4,9 @@ import { useState, useImperativeHandle, useEffect, useRef, useId, type Ref, type
 import { v4 as uuidv4 } from 'uuid'
 import { ArrowUp, Plus, TriangleAlert, X } from 'lucide-react'
 import type { Item } from '@/lib/types'
-import { Input } from '@/components/ui/Input'
+import { Textarea } from '@ui-sdk/react/textarea'
+import { Input, inputClass } from '@/components/ui/Input'
+import { removeWithExit } from '@/lib/removeWithExit'
 import { Button } from '@/components/ui/Button'
 import { PageTitle } from '@/components/ui/Screen'
 import { cn } from '@/lib/cn'
@@ -154,7 +156,7 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
   }
 
   function focusNextReviewInput(currentEl: HTMLElement) {
-    const all = Array.from(document.querySelectorAll<HTMLInputElement>('[data-review-input]'))
+    const all = Array.from(document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-review-input]'))
     const idx = all.indexOf(currentEl as HTMLInputElement)
     if (idx >= 0 && idx < all.length - 1) {
       all[idx + 1].focus()
@@ -231,11 +233,19 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
         {items.map(item => (
           <li key={item.id} ref={el => { itemRowRefs.current[item.id] = el }} className="animate-rise py-3 pr-1 pl-3">
             <div className="flex flex-wrap items-center justify-end gap-2 min-[360px]:flex-nowrap">
-              <Input
-                className="min-w-0 grow basis-full min-[360px]:basis-0"
+              {/* Wraps so a long name stays readable, but is still one line of text */}
+              <Textarea
+                autoResize
+                rows={1}
+                enterKeyHint="next"
+                className={cn(inputClass, 'block min-w-0 grow basis-full resize-none py-3.25 leading-5 wrap-break-word min-[360px]:basis-0')}
                 value={item.name}
-                onChange={e => updateItem(item.id, 'name', e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') focusNextReviewInput(e.currentTarget) }}
+                onChange={e => updateItem(item.id, 'name', e.target.value.replace(/[\r\n]+/g, ' '))}
+                onKeyDown={e => {
+                  if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+                  e.preventDefault()
+                  focusNextReviewInput(e.currentTarget)
+                }}
                 placeholder="Item name"
                 autoFocus={item.id === addedItemId}
                 aria-label="Item name"
@@ -251,12 +261,18 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
                 onChange={e => updateItem(item.id, 'priceStr', e.target.value)}
                 onFocus={selectAll}
                 onBlur={() => formatItem(item.id)}
-                onKeyDown={e => { if (e.key === 'Enter') { formatItem(item.id); focusNextReviewInput(e.currentTarget) } }}
+                onKeyDown={e => {
+                  if (e.key !== 'Enter') return
+                  // Otherwise the same keypress types into the next name field
+                  e.preventDefault()
+                  formatItem(item.id)
+                  focusNextReviewInput(e.currentTarget)
+                }}
                 data-review-input
               />
               <button
                 type="button"
-                onClick={() => removeItem(item.id)}
+                onClick={e => removeWithExit(e.currentTarget.closest('li'), () => removeItem(item.id))}
                 className="grid h-11 w-9 shrink-0 place-items-center rounded-[10px] text-text-muted transition-colors hover:bg-raised hover:text-text-primary"
                 aria-label="Remove item"
               >

@@ -65,7 +65,7 @@ describe('Scan: manual entry', () => {
 })
 
 describe('Review: starting rows', () => {
-  const itemNameInputs = () => container.querySelectorAll('input[placeholder="Item name"]')
+  const itemNameInputs = () => container.querySelectorAll('[placeholder="Item name"]')
 
   it('starts with one blank row when there are no items', () => {
     act(() => root.render(<Review items={[]} tax={0} tip={0} onDone={jest.fn()} />))
