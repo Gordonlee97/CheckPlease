@@ -45,6 +45,58 @@ const runningTotal = (name: string) =>
 const tap = (label: string) =>
   act(() => (container.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement).click())
 
+// jsdom has no layout, so pin the two things that decide a pill's width
+describe('Assign: name pills keep their size when tapped', () => {
+  const pill = () => container.querySelector('button[aria-label="Alex — Burger"]') as HTMLButtonElement
+
+  it('holds the dot and the check mark in the same size slot', () => {
+    render()
+    const slot = () => pill().firstElementChild?.getAttribute('class')
+    const before = slot()
+    tap('Alex — Burger')
+    expect(slot()).toBe(before)
+  })
+
+  it('does not change font weight when selected', () => {
+    render()
+    expect(pill().className).not.toMatch(/data-pressed:font-/)
+  })
+})
+
+// The bump replays when React replaces the amount element, so check identity
+describe('Assign: which running totals bump', () => {
+  const amount = (name: string) =>
+    container.querySelector(`[data-testid="running-total"][data-person="${name}"] p:last-child`)
+
+  function renderOdd() {
+    // An odd cent of tax moves between Alex and Sam depending on who is assigned
+    const trio: Person[] = [{ id: 'z', name: 'Bo' }, ...people.slice().reverse()]
+    const even: Item[] = [
+      { id: '1', name: 'Burger', price: 10, assignedTo: ['a'] },
+      { id: '2', name: 'Nachos', price: 10, assignedTo: [] },
+    ]
+    act(() => root.render(<Assign people={trio} items={even} tax={1.75} tip={4} total={25.75} onDone={jest.fn()} />))
+  }
+
+  it('stays still for someone whose total only moved by rounding', () => {
+    renderOdd()
+    const before = amount('Alex')
+    expect(before?.textContent).toBe('$12.88')
+    tap('Sam — Nachos')
+    expect(amount('Alex')?.textContent).toBe('$12.87')
+    expect(amount('Alex')).toBe(before)
+  })
+
+  it('bumps everyone sharing the tapped item', () => {
+    renderOdd()
+    const alex = amount('Alex'), sam = amount('Sam'), bo = amount('Bo')
+    tap('Sam — Burger')
+    expect(amount('Alex')).not.toBe(alex)
+    expect(amount('Sam')).not.toBe(sam)
+    expect(amount('Bo')).toBe(bo)
+  })
+})
+
 describe('Assign: running totals', () => {
   it('starts everyone at zero', () => {
     render()

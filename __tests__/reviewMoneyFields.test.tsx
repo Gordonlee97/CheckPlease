@@ -36,6 +36,10 @@ function field(label: string): HTMLInputElement {
   return document.getElementById(el.htmlFor) as HTMLInputElement
 }
 
+// Items are edited one at a time, in a panel outside the list
+const openRow = (i: number) => act(() => container.querySelectorAll<HTMLButtonElement>('ul li button')[i].click())
+const panelPrice = () => document.querySelector<HTMLInputElement>('[role="dialog"] input')!
+
 function type(input: HTMLInputElement, value: string) {
   const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
   act(() => {
@@ -81,10 +85,14 @@ describe('Review: money fields', () => {
 
   it('selects an existing amount on focus, so typing replaces it', () => {
     render(2.5, 10)
-    for (const input of [field('Tax'), field('Tip'), container.querySelector<HTMLInputElement>('input[aria-label^="Price for"]')!]) {
+    const selectsAll = (input: HTMLInputElement) => {
       act(() => input.focus())
       expect([input.selectionStart, input.selectionEnd]).toEqual([0, input.value.length])
     }
+    selectsAll(field('Tax'))
+    selectsAll(field('Tip'))
+    openRow(0)
+    selectsAll(panelPrice())
   })
 
   it('closes the keyboard when Enter is pressed in Tip, the last field', () => {
@@ -96,14 +104,16 @@ describe('Review: money fields', () => {
 
   it('reads a comma typed as the decimal point', () => {
     const { onDone, ref } = render(0, 0)
-    const price = container.querySelector<HTMLInputElement>('input[aria-label^="Price for"]')!
+    openRow(0)
+    const price = panelPrice()
     act(() => price.focus())
     type(price, '12,50')
     act(() => price.blur())
+    expect(price.value).toBe('12.50')
+    act(() => [...document.querySelectorAll('button')].find(b => b.textContent === 'Done')!.click())
     act(() => field('Tax').focus())
     type(field('Tax'), '8,25')
     act(() => field('Tax').blur())
-    expect(price.value).toBe('12.50')
     expect(field('Tax').value).toBe('8.25')
     act(() => ref.current!.submit())
     const result = onDone.mock.calls[0][0] as ReviewResult

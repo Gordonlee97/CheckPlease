@@ -39,6 +39,10 @@ function render(items: Item[]) {
 }
 
 const priceInputs = () => [...container.querySelectorAll<HTMLInputElement>('input[inputmode="decimal"]')]
+// Items are edited one at a time, in a panel outside the list
+const openRow = (i: number) => act(() => container.querySelectorAll<HTMLButtonElement>('ul li button')[i].click())
+const panelPrice = () => document.querySelector<HTMLInputElement>('[role="dialog"] input')!
+const deleteItem = () => act(() => [...document.querySelectorAll('button')].find(b => b.textContent === 'Delete item')!.click())
 const ready = (onReadyChange: jest.Mock) => onReadyChange.mock.calls.at(-1)?.[0]
 
 function type(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
@@ -67,7 +71,8 @@ describe('Review: item missing a price', () => {
 
   it('unblocks once a price is typed, keeping both items', () => {
     const { onReadyChange, onDone, ref } = render(scanned)
-    type(priceInputs()[1], '8.50')
+    openRow(1)
+    type(panelPrice(), '8.50')
     expect(ready(onReadyChange)).toBe(true)
 
     act(() => ref.current!.submit())
@@ -79,8 +84,8 @@ describe('Review: item missing a price', () => {
 
   it('unblocks when the item is deleted instead', () => {
     const { onReadyChange, onDone, ref } = render(scanned)
-    const remove = container.querySelectorAll('button[aria-label="Remove item"]')[1] as HTMLButtonElement
-    act(() => remove.click())
+    openRow(1)
+    deleteItem()
     expect(ready(onReadyChange)).toBe(true)
 
     act(() => ref.current!.submit())
@@ -101,7 +106,7 @@ describe('Review: item missing a price', () => {
     const { onReadyChange } = render([scanned[0]])
     const addItem = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Add item'))!
     act(() => addItem.click())
-    type(priceInputs()[1], '4.00')
+    type(panelPrice(), '4.00')
     expect(ready(onReadyChange)).toBe(false)
     expect(container.textContent).toContain('needs a name')
   })
@@ -156,7 +161,8 @@ describe('Review: discount lines', () => {
 
   it('keeps a scanned negative line and lets the user continue', () => {
     const { onDone, onReadyChange, ref } = render(withDiscount)
-    expect(priceInputs()[0 + 1].value).toBe('-10.00')
+    openRow(1)
+    expect(panelPrice().value).toBe('-10.00')
     expect(ready(onReadyChange)).toBe(true)
     act(() => ref.current!.submit())
     const result = onDone.mock.calls[0][0] as ReviewResult
@@ -166,7 +172,8 @@ describe('Review: discount lines', () => {
 
   it('does not clamp a typed negative price to zero', () => {
     render(withDiscount)
-    const discount = priceInputs()[1]
+    openRow(1)
+    const discount = panelPrice()
     act(() => discount.focus())
     type(discount, '-5')
     act(() => discount.blur())
@@ -200,7 +207,7 @@ describe('Review: the saved draft', () => {
   it('keeps a row typed so far, but not a completely empty one', () => {
     const latest = renderWithDraft([{ id: '1', name: 'Tacos', price: 12, assignedTo: [] }])
     act(() => [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Add item'))!.click())
-    const names = [...container.querySelectorAll<HTMLTextAreaElement>('[aria-label="Item name"]')]
+    const names = [...document.querySelectorAll<HTMLTextAreaElement>('[aria-label="Item name"]')]
     expect(latest().items).toHaveLength(1)
     type(names.at(-1)!, 'Nachos')
     expect(latest().items.map(i => [i.name, i.price])).toEqual([['Tacos', 12], ['Nachos', 0]])
