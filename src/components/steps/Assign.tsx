@@ -11,7 +11,7 @@ import { cn } from '@/lib/cn'
 import { formatMoney } from '@/lib/money'
 import { computeSplit } from '@/lib/splitting'
 
-const CHIP = 'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] data-pressed:font-medium'
+const CHIP = 'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm transition-[background-color,border-color,transform] duration-150 active:scale-[0.97]'
 const PERSON_CHIP = 'border-control text-text-secondary hover:bg-raised data-pressed:border-(--person) data-pressed:bg-[color-mix(in_srgb,var(--person)_34%,var(--color-surface))] data-pressed:text-text-primary data-pressed:hover:bg-[color-mix(in_srgb,var(--person)_34%,var(--color-surface))]'
 
 interface Props {
@@ -118,8 +118,9 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
                 <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: people.find(p => p.id === share.personId)?.color ?? 'var(--color-control)' }} />
                 <span className="truncate">{share.name}</span>
               </p>
-              {/* Keyed by amount, so a change replays the bump */}
-              <p key={share.total} className="animate-bump text-lg font-semibold whitespace-nowrap tabular-nums">{formatMoney(share.total, currency)}</p>
+              {/* Keyed by their items and how many share each, so a change there replays the bump
+                  and a cent of tax or tip rounding doesn't */}
+              <p key={items.filter(i => i.assignedTo.includes(share.personId)).map(i => `${i.id}/${i.assignedTo.length}`).join()} className="animate-bump text-lg font-semibold whitespace-nowrap tabular-nums">{formatMoney(share.total, currency)}</p>
             </div>
           ))}
         </div>
@@ -190,9 +191,12 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
                         className={cn(CHIP, PERSON_CHIP)}
                         style={{ '--person': color } as CSSProperties}
                       >
-                        {selected
-                          ? <Check aria-hidden="true" className="size-4 animate-pop" strokeWidth={2} />
-                          : <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: color }} />}
+                        {/* One slot for both marks, so tapping never changes the width */}
+                        <span aria-hidden="true" className="grid size-4 shrink-0 place-items-center">
+                          {selected
+                            ? <Check className="size-4 animate-pop" strokeWidth={2} />
+                            : <span className="size-2 rounded-full" style={{ backgroundColor: color }} />}
+                        </span>
                         {person.name}
                       </Toggle>
                     )
