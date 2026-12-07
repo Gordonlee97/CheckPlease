@@ -106,40 +106,40 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
 
   return (
     <div>
-      <PageTitle title="Who had what?">Tap names on each item. Tap more than one to share it.</PageTitle>
+      <PageTitle title="Who had what?" />
 
-      {/* Pinned while the list scrolls, so each tap's effect stays in view */}
-      <div
-        role="group"
-        aria-label="Running totals"
-        className="sticky top-0 z-10 -mx-5 mb-3 flex flex-wrap gap-x-4 gap-y-1 border-b border-border bg-bg px-5 py-3"
-      >
-        {runningTotals.map(share => (
-          <span key={share.personId} data-testid="running-total" data-person={share.name} className="inline-flex items-center gap-2 text-sm tabular-nums">
-            <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: people.find(p => p.id === share.personId)?.color ?? 'var(--color-control)' }} />
-            <span className="text-text-secondary">{share.name}</span>{' '}
-            {/* Keyed by amount, so a change replays the bump */}
-            <span key={share.total} className="inline-block animate-bump font-semibold">{formatMoney(share.total, currency)}</span>
-          </span>
-        ))}
-        <Progress value={assignedCount} max={items.length || 1} aria-label="Items assigned" getValueLabel={() => assignedLabel} className="flex basis-full items-center gap-3">
-          <ProgressTrack className="h-1 flex-1 overflow-hidden rounded-full bg-raised">
-            <ProgressIndicator className="h-full rounded-full bg-gold transition-[width] duration-300 ease-soft motion-reduce:transition-none" />
+      {/* Pinned while the list scrolls. One equal column per person, so a changing
+          amount can never push a name onto a new line */}
+      <div role="group" aria-label="Running totals" className="sticky top-0 z-10 -mx-5 mb-3 border-b border-border bg-bg">
+        <div className="grid auto-cols-[minmax(5.5rem,1fr)] grid-flow-col gap-4 overflow-x-auto px-5 py-3">
+          {runningTotals.map(share => (
+            <div key={share.personId} data-testid="running-total" data-person={share.name} className="min-w-0">
+              <p className="flex items-center gap-1.5 text-xs text-text-secondary">
+                <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: people.find(p => p.id === share.personId)?.color ?? 'var(--color-control)' }} />
+                <span className="truncate">{share.name}</span>
+              </p>
+              {/* Keyed by amount, so a change replays the bump */}
+              <p key={share.total} className="animate-bump text-lg font-semibold whitespace-nowrap tabular-nums">{formatMoney(share.total, currency)}</p>
+            </div>
+          ))}
+        </div>
+        <Progress value={assignedCount} max={items.length || 1} aria-label="Items assigned" getValueLabel={() => assignedLabel}>
+          <ProgressTrack className="block h-0.5 bg-raised">
+            <ProgressIndicator className="h-full bg-gold transition-[width] duration-300 ease-soft motion-reduce:transition-none" />
           </ProgressTrack>
-          <span aria-hidden="true" className="text-xs text-text-muted tabular-nums">{assignedLabel}</span>
         </Progress>
       </div>
 
-      <div className="mb-4 flex gap-2">
+      <div className="mb-3 flex justify-end">
         <Toggle
           pressed={isSplitEqually}
           onPressedChange={splitEqually}
-          className={buttonClass('secondary', 'sm', 'flex-1 data-pressed:border-gold data-pressed:text-gold')}
+          className={buttonClass('quiet', 'sm', 'data-pressed:text-gold')}
         >
           <Users aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
-          Split everything equally
+          Split equally
         </Toggle>
-        <Button variant="quiet" size="sm" className="w-20" onClick={cleared ? undoClear : clearAll} disabled={!cleared && assignedCount === 0}>
+        <Button variant="quiet" size="sm" onClick={cleared ? undoClear : clearAll} disabled={!cleared && assignedCount === 0}>
           {cleared ? 'Undo' : 'Clear'}
         </Button>
       </div>
@@ -156,25 +156,17 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
                 aria-label={`${item.name}${isUnassigned ? ' — not assigned to anyone yet' : ''}`}
                 className={cn('rounded-2xl border bg-surface p-4 transition-colors duration-300', isUnassigned ? 'border-dashed border-control' : 'border-border')}
               >
-                <div className="flex items-baseline gap-2">
+                <div className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 font-medium break-words">{item.name}</span>
-                  <span aria-hidden="true" className="leader" />
-                  <span className="shrink-0 font-semibold tabular-nums">{formatMoney(item.price, currency)}</span>
+                  <span className="flex shrink-0 items-baseline gap-1.5">
+                    {item.confidence !== undefined && item.confidence < 0.8 && (
+                      <span role="img" aria-label="Check price" title={`Scan confidence: ${Math.round(item.confidence * 100)}%`} className="self-center text-warn">
+                        <TriangleAlert aria-hidden="true" className="size-3.5" strokeWidth={1.5} />
+                      </span>
+                    )}
+                    <span className="font-semibold tabular-nums">{formatMoney(item.price, currency)}</span>
+                  </span>
                 </div>
-                {/* Always one line, so card height never shifts as people are tapped */}
-                <p className={cn('mt-1 flex items-center gap-2 text-xs', isUnassigned ? 'text-warn' : 'text-text-muted')}>
-                  {item.confidence !== undefined && item.confidence < 0.8 && (
-                    <span className="inline-flex items-center gap-1 text-warn" title={`Scan confidence: ${Math.round(item.confidence * 100)}%`}>
-                      <TriangleAlert aria-hidden="true" className="size-3.5" strokeWidth={1.5} />
-                      Check price ·
-                    </span>
-                  )}
-                  {isUnassigned
-                    ? 'Not assigned yet'
-                    : item.assignedTo.length > 1
-                      ? `${formatMoney(item.price / item.assignedTo.length, currency)} each`
-                      : 'Not shared'}
-                </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Toggle
                     pressed={allAssigned}
@@ -215,7 +207,7 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
       {!canContinue && (
         <div className="sticky bottom-0 z-10 -mx-5 mt-3 flex items-center justify-between gap-3 border-t border-border bg-bg px-5 py-2">
           <p role="status" className="text-sm text-warn">
-            {unassigned.length} item{unassigned.length !== 1 ? 's' : ''} still need{unassigned.length === 1 ? 's' : ''} to be assigned
+            {unassigned.length} left to assign
           </p>
           <Button
             variant="secondary"
