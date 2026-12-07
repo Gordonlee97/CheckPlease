@@ -1,13 +1,14 @@
 'use client'
 
-import { useState, useImperativeHandle, useEffect, useRef, useId, type Ref, type FocusEvent, type ComponentProps } from 'react'
+import { useState, useImperativeHandle, useEffect, useRef, useId, type Ref, type FocusEvent } from 'react'
 import { v4 as uuidv4 } from 'uuid'
-import { ArrowUp, Plus, TriangleAlert, X } from 'lucide-react'
+import { ArrowUp, Plus, TriangleAlert } from 'lucide-react'
 import type { Item } from '@/lib/types'
 import { Textarea } from '@ui-sdk/react/textarea'
 import { Input, inputClass } from '@/components/ui/Input'
 import { removeWithExit } from '@/lib/removeWithExit'
 import { Button } from '@/components/ui/Button'
+import { Sheet } from '@/components/ui/Sheet'
 import { PageTitle } from '@/components/ui/Screen'
 import { cn } from '@/lib/cn'
 import { currencySymbol, formatMoney, normalizeCurrency, parseAmount, DEFAULT_CURRENCY } from '@/lib/money'
@@ -58,15 +59,6 @@ function isLowConfidence(item: ItemInput): boolean {
 // Currencies offered in the override. The detected one is added if missing.
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY', 'MXN', 'KRW']
 
-function MoneyField({ symbol, className, ...props }: ComponentProps<'input'> & { symbol: string }) {
-  return (
-    <div className="flex w-28 shrink-0 items-center gap-1">
-      <span className="shrink-0 text-sm text-text-muted">{symbol}</span>
-      <Input type="text" inputMode="decimal" placeholder="0.00" className={cn('min-w-0 text-right tabular-nums', className)} {...props} />
-    </div>
-  )
-}
-
 export interface ReviewResult {
   items: Item[]
   tax: number
@@ -93,16 +85,13 @@ interface Props {
 
 export function Review({ items: initialItems, tax: initTax, tip: initTip, receiptSubtotal, label: initLabel, currency: initCurrency, onDone, onEdit, ref, onReadyChange }: Props) {
   const [items, setItems] = useState<ItemInput[]>(() =>
-    initialItems.length === 0
-      // Manual entry (or a scan that found nothing): give them a row to type into
-      ? [blankItem()]
-      : initialItems.map(i => ({
-          id: i.id,
-          name: i.name,
-          priceStr: toMoneyInput(i.price),
-          assignedTo: i.assignedTo,
-          confidence: i.confidence,
-        }))
+    initialItems.map(i => ({
+      id: i.id,
+      name: i.name,
+      priceStr: toMoneyInput(i.price),
+      assignedTo: i.assignedTo,
+      confidence: i.confidence,
+    }))
   )
   // Namespaced so two Review instances on one page can't collide on ids
   // as generic as "tax" and "total".
@@ -111,8 +100,14 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
   const [tax, setTax] = useState(toMoneyInput(initTax))
   const [tip, setTip] = useState(toMoneyInput(initTip))
   const [label, setLabel] = useState(initLabel ?? '')
-  // The row "Add item" just created, so it can take focus as it mounts
-  const [addedItemId, setAddedItemId] = useState<string | null>(null)
+  // Kept after closing, so the sheet still has its content while it slides away
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [isNewItem, setIsNewItem] = useState(false)
+  const rowButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({})
+  const addButtonRef = useRef<HTMLButtonElement>(null)
+  const [deleted, setDeleted] = useState<ItemInput | null>(null)
+  const deletedRef = useRef(false)
   const [currency, setCurrency] = useState(normalizeCurrency(initCurrency) ?? DEFAULT_CURRENCY)
 
   // Total is always derived — no editable state, so tip/tax/items can never diverge from total
@@ -149,10 +144,25 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
     setItems(prev => prev.filter(item => item.id !== id))
   }
 
+  function openItem(id: string, isNew = false) {
+    deletedRef.current = false
+    setDeleted(null)
+    setEditingId(id)
+    setIsNewItem(isNew)
+    setSheetOpen(true)
+  }
+
   function addItem() {
     const item = blankItem()
     setItems(prev => [...prev, item])
-    setAddedItemId(item.id)
+    openItem(item.id, true)
+  }
+
+  function deleteItem(id: string) {
+    deletedRef.current = true
+    setDeleted(items.find(i => i.id === id) ?? null)
+    setSheetOpen(false)
+    removeWithExit(itemRowRefs.current[id], () => removeItem(id))
   }
 
   function focusNextReviewInput(currentEl: HTMLElement) {
@@ -207,9 +217,13 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
     // eslint-disable-next-line react-hooks/exhaustive-deps -- currentResult reads exactly these
   }, [items, tax, tip, computedTotal, label, currency])
 
+  // A row nothing was typed into isn't listed, so abandoning "Add item" leaves no trace
+  const listed = items.filter(i => !isEmptyRow(i))
+  const editing = items.find(i => i.id === editingId) ?? deleted
+
   return (
     <div>
-      <PageTitle title="Review items">Fix any mistakes before assigning</PageTitle>
+      <PageTitle title="Review items">Tap an item to fix it</PageTitle>
 
       {hasLowConfidence && (
         <p role="status" className="mb-4 flex gap-3 rounded-2xl border border-warn bg-surface p-4 text-sm">
@@ -229,70 +243,111 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
       </div>
 
       <h2 className="mb-2 text-sm font-medium text-text-secondary">Items</h2>
-      <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
-        {items.map(item => (
-          <li key={item.id} ref={el => { itemRowRefs.current[item.id] = el }} className="animate-rise py-3 pr-1 pl-3">
-            <div className="flex flex-wrap items-center justify-end gap-2 min-[360px]:flex-nowrap">
-              {/* Wraps so a long name stays readable, but is still one line of text */}
-              <Textarea
-                autoResize
-                rows={1}
-                enterKeyHint="next"
-                className={cn(inputClass, 'block min-w-0 grow basis-full resize-none py-3.25 leading-5 wrap-break-word min-[360px]:basis-0')}
-                value={item.name}
-                onChange={e => updateItem(item.id, 'name', e.target.value.replace(/[\r\n]+/g, ' '))}
-                onKeyDown={e => {
-                  if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
-                  e.preventDefault()
-                  focusNextReviewInput(e.currentTarget)
-                }}
-                placeholder="Item name"
-                autoFocus={item.id === addedItemId}
-                aria-label="Item name"
-                aria-invalid={!isEmptyRow(item) && !item.name.trim()}
-                data-review-input
-              />
-              <MoneyField
-                symbol={symbol}
-                className={cn(isLowConfidence(item) && 'border-warn')}
-                value={item.priceStr}
-                aria-label={item.name.trim() ? `Price for ${item.name.trim()}` : 'Item price'}
-                aria-invalid={!isEmptyRow(item) && !hasPrice(item)}
-                onChange={e => updateItem(item.id, 'priceStr', e.target.value)}
-                onFocus={selectAll}
-                onBlur={() => formatItem(item.id)}
-                onKeyDown={e => {
-                  if (e.key !== 'Enter') return
-                  // Otherwise the same keypress types into the next name field
-                  e.preventDefault()
-                  formatItem(item.id)
-                  focusNextReviewInput(e.currentTarget)
-                }}
-                data-review-input
-              />
+      {listed.length > 0 && (
+        <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+          {listed.map(item => (
+            <li key={item.id} ref={el => { itemRowRefs.current[item.id] = el }} className="animate-rise">
               <button
                 type="button"
-                onClick={e => removeWithExit(e.currentTarget.closest('li'), () => removeItem(item.id))}
-                className="grid h-11 w-9 shrink-0 place-items-center rounded-[10px] text-text-muted transition-colors hover:bg-raised hover:text-text-primary"
-                aria-label="Remove item"
+                ref={el => { rowButtonRefs.current[item.id] = el }}
+                onClick={() => openItem(item.id)}
+                className="flex min-h-16 w-full items-center gap-3 py-3 pr-2 pl-4 text-left transition-colors hover:bg-raised focus-visible:-outline-offset-2"
               >
-                <X aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
+                <span className="min-w-0 grow">
+                  <span className={cn('block wrap-break-word', !item.name.trim() && 'text-danger')}>{item.name.trim() || 'Add name'}</span>
+                  {isLowConfidence(item) && (
+                    <span className="mt-1 flex items-center gap-1.5 text-xs text-warn" title={`Scan confidence: ${Math.round(item.confidence! * 100)}%`}>
+                      <TriangleAlert aria-hidden="true" className="size-3.5" strokeWidth={1.5} />
+                      <span>Check this price<span className="sr-only">, low scan confidence</span></span>
+                    </span>
+                  )}
+                </span>
+                {/* Colour only where it means something: money off, doubtful, or missing */}
+                <span
+                  className={cn(
+                    'shrink-0 rounded-md px-2 py-0.5 font-medium tabular-nums',
+                    !hasPrice(item) ? 'bg-danger/15 text-danger'
+                      : isLowConfidence(item) ? 'bg-warn/15 text-warn'
+                      : parseAmount(item.priceStr) < 0 && 'bg-success/15 text-success'
+                  )}
+                >
+                  {hasPrice(item) ? formatMoney(parseAmount(item.priceStr), currency) : 'Add price'}
+                </span>
               </button>
-            </div>
-            {isLowConfidence(item) && (
-              <p className="mt-2 flex items-center gap-2 text-xs text-warn" title={`Scan confidence: ${Math.round(item.confidence! * 100)}%`}>
-                <TriangleAlert aria-hidden="true" className="size-3.5" strokeWidth={1.5} />
-                <span>Check this price<span className="sr-only">, low scan confidence</span></span>
-              </p>
-            )}
-          </li>
-        ))}
-      </ul>
+            </li>
+          ))}
+        </ul>
+      )}
 
-      <Button variant="secondary" fullWidth className="mt-3" onClick={addItem}>
+      <Button ref={addButtonRef} variant="secondary" fullWidth className="mt-3" onClick={addItem}>
         <Plus aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
         Add item
       </Button>
+
+      <Sheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        title={isNewItem ? 'New item' : 'Edit item'}
+        initialFocus="[data-item-name]"
+        finalFocus={() => (!deletedRef.current && rowButtonRefs.current[editingId ?? '']) || addButtonRef.current}
+      >
+        {editing && (
+          <>
+            <label htmlFor={`${uid}-item-name`} className="mt-4 mb-2 block text-sm text-text-secondary">Name</label>
+            {/* Wraps so a long name stays readable, but is still one line of text */}
+            <Textarea
+              id={`${uid}-item-name`}
+              autoResize
+              rows={1}
+              enterKeyHint="next"
+              className={cn(inputClass, 'block w-full resize-none py-3.25 leading-5 wrap-break-word')}
+              value={editing.name}
+              onChange={e => updateItem(editing.id, 'name', e.target.value.replace(/[\r\n]+/g, ' '))}
+              onKeyDown={e => {
+                if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+                e.preventDefault()
+                focusNextReviewInput(e.currentTarget)
+              }}
+              placeholder="Item name"
+              aria-label="Item name"
+              aria-invalid={!isEmptyRow(editing) && !editing.name.trim()}
+              data-item-name
+              data-review-input
+            />
+            <label htmlFor={`${uid}-item-price`} className="mt-4 mb-2 block text-sm text-text-secondary">Price ({symbol})</label>
+            <Input
+              id={`${uid}-item-price`}
+              type="text"
+              inputMode="decimal"
+              placeholder="0.00"
+              className={cn('tabular-nums', isLowConfidence(editing) && 'border-warn')}
+              value={editing.priceStr}
+              aria-label={editing.name.trim() ? `Price for ${editing.name.trim()}` : 'Item price'}
+              aria-invalid={!isEmptyRow(editing) && !hasPrice(editing)}
+              aria-describedby={isLowConfidence(editing) ? `${uid}-item-check` : undefined}
+              onChange={e => updateItem(editing.id, 'priceStr', e.target.value)}
+              onFocus={selectAll}
+              onBlur={() => formatItem(editing.id)}
+              onKeyDown={e => {
+                if (e.key !== 'Enter') return
+                // Otherwise the same keypress also presses whatever takes focus next
+                e.preventDefault()
+                formatItem(editing.id)
+                setSheetOpen(false)
+              }}
+              data-review-input
+            />
+            {isLowConfidence(editing) && (
+              <p id={`${uid}-item-check`} className="mt-2 text-xs text-warn">Check this price against the receipt</p>
+            )}
+            {/* Only Done is filled, so it's where the eye goes */}
+            <div className="mt-6 flex items-center justify-between gap-3">
+              <Button variant="quiet" className="text-danger! hover:text-danger!" onClick={() => deleteItem(editing.id)}>Delete item</Button>
+              <Button className="min-w-32" onClick={() => { formatItem(editing.id); setSheetOpen(false) }}>Done</Button>
+            </div>
+          </>
+        )}
+      </Sheet>
 
       <div role="status" data-testid="nothing-to-continue">
         {!canContinue && incomplete.length === 0 && (
@@ -327,30 +382,38 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
       )}
 
       <h2 className="mt-6 mb-2 text-sm font-medium text-text-secondary">Totals</h2>
-      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-3">
+      {/* Same rows as the item list, so amounts line up down the screen */}
+      <div className="divide-y divide-border rounded-2xl border border-border bg-surface">
         {([
           { name: 'Tax', value: tax, set: setTax, onEnter: focusNextReviewInput },
           { name: 'Tip', value: tip, set: setTip, onEnter: (el: HTMLElement) => el.blur() },
         ] as const).map(({ name, value, set, onEnter }) => (
-          <div key={name} className="flex items-center gap-2">
-            <label htmlFor={`${uid}-${name}`} className="text-sm">{name}</label>
-            <span aria-hidden="true" className="leader" />
-            <MoneyField
-              symbol={symbol}
-              id={`${uid}-${name}`}
-              value={value}
-              onChange={e => set(e.target.value)}
-              onFocus={selectAll}
-              onBlur={() => set(formatCurrency(value))}
-              onKeyDown={e => { if (e.key === 'Enter') onEnter(e.currentTarget) }}
-              data-review-input
-            />
+          <div key={name} className="flex min-h-16 items-center gap-3 pr-2 pl-4">
+            <label htmlFor={`${uid}-${name}`} className="flex grow items-center self-stretch">{name}</label>
+            {/* Tinted rather than boxed: enough to show it can be typed in */}
+            <div className="flex h-11 items-center rounded-md border border-transparent bg-raised px-2 font-medium focus-within:border-gold">
+              <span aria-hidden="true">{symbol}</span>
+              <input
+                id={`${uid}-${name}`}
+                type="text"
+                inputMode="decimal"
+                placeholder="0.00"
+                className="box-content bg-transparent text-right tabular-nums outline-none"
+                // A point or comma is about half a digit wide; empty fits the 0.00 hint
+                style={{ width: `${(value || '0.00').length - 0.5 * (value || '0.00').replace(/[^.,]/g, '').length}ch` }}
+                value={value}
+                onChange={e => set(e.target.value)}
+                onFocus={selectAll}
+                onBlur={() => set(formatCurrency(value))}
+                onKeyDown={e => { if (e.key === 'Enter') onEnter(e.currentTarget) }}
+                data-review-input
+              />
+            </div>
           </div>
         ))}
-        <div className="flex items-center gap-2 border-t border-dashed border-control pt-3">
+        <div className="flex min-h-16 items-center justify-between gap-3 pr-2 pl-4">
           <label htmlFor={`${uid}-total`} className="font-medium">Total</label>
-          <span aria-hidden="true" className="leader" />
-          <MoneyField symbol={symbol} id={`${uid}-total`} readOnly value={computedTotal.toFixed(2)} className="cursor-default border-transparent bg-transparent font-semibold read-only:text-text-primary!" />
+          <output id={`${uid}-total`} className="px-2 text-lg font-semibold tabular-nums">{formatMoney(computedTotal, currency)}</output>
         </div>
       </div>
 

@@ -76,8 +76,8 @@ async function scanLineEnd() {
   if (line) await act(async () => { line.dispatchEvent(new Event('animationend', { bubbles: true })) })
 }
 
-const itemNames = () =>
-  [...container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')].map(i => i.value)
+const itemRows = () => [...container.querySelectorAll<HTMLButtonElement>('ul li button')]
+const itemNames = () => itemRows().map(r => r.querySelector('span > span')!.textContent)
 
 describe('coming back to the Scan step after scanning', () => {
   it('keeps edited items when moving forward again, without rescanning', async () => {
@@ -89,8 +89,9 @@ describe('coming back to the Scan step after scanning', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
     // On Review: fix a misread name
-    const tacos = [...container.querySelectorAll('textarea')].find(i => i.value === 'Tacos')!
-    typeInto(tacos, 'Fish tacos')
+    act(() => itemRows().find(r => r.textContent!.includes('Tacos'))!.click())
+    typeInto(document.querySelector('textarea')!, 'Fish tacos')
+    act(() => [...document.querySelectorAll('button')].find(b => b.textContent === 'Done')!.click())
 
     act(() => button('Back')!.click())
     // Back on Scan, the main button moves on with what's already there

@@ -79,10 +79,8 @@ describe('Review: items vs. the receipt subtotal', () => {
   it('clears once the missing item is added', () => {
     render(30)
     act(() => [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Add item'))!.click())
-    const names = container.querySelectorAll<HTMLTextAreaElement>('[aria-label="Item name"]')
-    const prices = container.querySelectorAll<HTMLInputElement>('input[aria-label="Item price"], input[aria-label^="Price for"]')
-    type(names[2], 'Churros')
-    type(prices[2], '10')
+    type(document.querySelector<HTMLTextAreaElement>('[aria-label="Item name"]')!, 'Churros')
+    type(document.querySelector<HTMLInputElement>('input[aria-label="Price for Churros"]')!, '10')
     expect(warning()).toBeNull()
   })
 

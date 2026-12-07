@@ -65,12 +65,12 @@ describe('Scan: manual entry', () => {
 })
 
 describe('Review: starting rows', () => {
-  const itemNameInputs = () => container.querySelectorAll('[placeholder="Item name"]')
+  const itemRows = () => container.querySelectorAll('ul li')
 
-  it('starts with one blank row when there are no items', () => {
+  it('starts with an empty list and a way to add the first item', () => {
     act(() => root.render(<Review items={[]} tax={0} tip={0} onDone={jest.fn()} />))
-    expect(itemNameInputs()).toHaveLength(1)
-    expect((itemNameInputs()[0] as HTMLInputElement).value).toBe('')
+    expect(itemRows()).toHaveLength(0)
+    expect(findButton('Add item')).toBeDefined()
   })
 
   it('shows existing items without adding a blank row', () => {
@@ -79,6 +79,6 @@ describe('Review: starting rows', () => {
       { id: '2', name: 'Soda', price: 3, assignedTo: [] },
     ]
     act(() => root.render(<Review items={items} tax={0} tip={0} onDone={jest.fn()} />))
-    expect(itemNameInputs()).toHaveLength(2)
+    expect(itemRows()).toHaveLength(2)
   })
 })
