@@ -167,7 +167,7 @@ describe('announcements', () => {
   })
 
   it('delivers the QR code into a live region that was already there', async () => {
-    let deliver = (_: unknown) => {}
+    let deliver: (image: unknown) => void = () => {}
     buildQrImage.mockReturnValue(new Promise(resolve => { deliver = resolve }))
     await render(summary)
     await click(button('Show QR code'))
