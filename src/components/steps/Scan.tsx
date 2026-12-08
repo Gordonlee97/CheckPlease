@@ -138,7 +138,7 @@ export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, on
           <button
             type="button"
             onClick={() => cameraRef.current?.click()}
-            className="group flex w-full flex-col items-center gap-4 rounded-2xl border border-dashed border-control bg-surface py-16 transition-colors hover:border-gold hover:bg-raised"
+            className="group flex w-full flex-col items-center gap-4 rounded-2xl border border-dashed border-control bg-surface py-16 transition-colors hover:border-gold hover:bg-raised active:bg-raised"
           >
             <span className="grid size-16 place-items-center rounded-full bg-gold text-ink transition-transform group-active:scale-95">
               <Camera aria-hidden="true" className="size-7" strokeWidth={1.5} />

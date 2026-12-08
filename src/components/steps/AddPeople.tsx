@@ -160,7 +160,7 @@ export function AddPeople({ initialPeople, onDone, onEdit, ref, onReadyChange }:
             <button
               type="button"
               onClick={() => addPerson(s.name)}
-              className="min-h-11 pr-1 pl-4 text-sm transition-colors hover:text-gold"
+              className="min-h-11 pr-1 pl-4 text-sm transition-colors hover:text-gold active:text-gold"
               aria-label={`Add ${s.name}`}
             >
               {s.name}
@@ -168,7 +168,7 @@ export function AddPeople({ initialPeople, onDone, onEdit, ref, onReadyChange }:
             <button
               type="button"
               onClick={e => handleForget(s.name, e)}
-              className="grid size-11 place-items-center text-text-muted transition-colors hover:text-text-primary"
+              className="grid size-11 place-items-center text-text-muted transition-colors hover:text-text-primary active:text-text-primary"
               aria-label={`Forget ${s.name}`}
             >
               <X aria-hidden="true" className="size-4" strokeWidth={1.5} />
@@ -192,7 +192,7 @@ export function AddPeople({ initialPeople, onDone, onEdit, ref, onReadyChange }:
           <ul className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-bg">
             {savedGroups.map(group => (
               <li key={group.id}>
-                <button type="button" onClick={() => loadGroup(group)} className="min-h-16 w-full px-4 py-3 text-left transition-colors hover:bg-raised focus-visible:-outline-offset-2">
+                <button type="button" onClick={() => loadGroup(group)} className="min-h-16 w-full px-4 py-3 text-left transition-colors hover:bg-raised focus-visible:-outline-offset-2 active:bg-hover">
                   <span className="block font-medium">{group.name}</span>
                   <span className="block text-xs text-text-muted">{group.people.map(p => p.name).join(', ')}</span>
                 </button>

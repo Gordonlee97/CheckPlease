@@ -11,7 +11,7 @@ type Size = 'md' | 'sm'
 export function buttonClass(variant: Variant = 'primary', size: Size = 'md', className?: string): string {
   return cn(
     'inline-flex items-center justify-center gap-2 rounded-[10px] font-medium whitespace-nowrap select-none',
-    'transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.98]',
+    'transition-[background-color,border-color,color,transform] duration-150 ease-soft active:scale-[0.98]',
     'disabled:cursor-not-allowed disabled:active:scale-100',
     size === 'md' ? 'min-h-12 px-5 text-[15px]' : 'min-h-11 px-3 text-sm',
     // Disabled is a solid surface, not faded opacity: content never shows through

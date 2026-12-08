@@ -21,9 +21,9 @@ export default function GlobalError({
 
   return (
     <html lang="en">
-      <body className="min-h-screen bg-bg text-text-primary font-sans">
+      <body className="min-h-dvh bg-bg text-text-primary font-sans">
         <title>CheckPlease — something went wrong</title>
-        <main className="min-h-screen flex items-center justify-center p-6">
+        <main className="min-h-dvh flex items-center justify-center p-6">
           <div className="max-w-md w-full text-center">
             <h1 className="text-3xl text-gold mb-3">Something went wrong</h1>
             <p className="text-text-secondary text-sm mb-8">

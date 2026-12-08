@@ -19,7 +19,7 @@ export function GroupList({ groups, onPick }: Props) {
         <li key={group.id} className="flex items-center pr-2">
           <Link
             href={`/new?group=${group.id}`}
-            className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-3 pr-2 pl-4 transition-colors hover:bg-raised focus-visible:-outline-offset-2"
+            className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-3 pr-2 pl-4 transition-colors hover:bg-raised focus-visible:-outline-offset-2 active:bg-hover"
             onClick={e => onPick(e, `/new?group=${group.id}`)}
           >
             <div className="min-w-0 flex-1">
@@ -35,7 +35,7 @@ export function GroupList({ groups, onPick }: Props) {
           <Link
             href={`/groups/edit?id=${group.id}`}
             aria-label={`Edit ${group.name}`}
-            className="grid size-11 shrink-0 place-items-center rounded-[10px] text-text-muted transition-colors hover:bg-raised hover:text-text-primary"
+            className="grid size-11 shrink-0 place-items-center rounded-[10px] text-text-muted transition-colors hover:bg-raised hover:text-text-primary active:bg-hover"
           >
             <Pencil aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
           </Link>

@@ -129,7 +129,7 @@ export default function Home() {
 
         {/* Unfinished split — offered, never resumed behind the user's back */}
         {draft && (
-          <Link href="/new?resume=1" className="mb-8 flex items-center gap-3 rounded-2xl border border-gold bg-surface p-4 transition-colors hover:bg-raised">
+          <Link href="/new?resume=1" className="mb-8 flex items-center gap-3 rounded-2xl border border-gold bg-surface p-4 transition-colors hover:bg-raised active:bg-hover">
             <div className="min-w-0 flex-1">
               <p className="font-medium">Resume split</p>
               <p className="mt-1 truncate text-sm text-text-secondary">
