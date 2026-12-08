@@ -41,11 +41,10 @@ function selectAll(e: FocusEvent<HTMLInputElement>) {
   e.currentTarget.select()
 }
 
-// A negative price is a discount or comp line, which lowers the bill; only a
-// missing or zero price means the scan didn't read an amount.
+// Zero is a free item and a negative price a discount; only an empty or
+// unreadable box means there is no price.
 function hasPrice(item: ItemInput): boolean {
-  const price = parseAmount(item.priceStr)
-  return Number.isFinite(price) && price !== 0
+  return Number.isFinite(parseAmount(item.priceStr))
 }
 
 function isComplete(item: ItemInput): boolean {
@@ -88,7 +87,7 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
     initialItems.map(i => ({
       id: i.id,
       name: i.name,
-      priceStr: toMoneyInput(i.price),
+      priceStr: i.priceMissing ? '' : i.price.toFixed(2),
       assignedTo: i.assignedTo,
       confidence: i.confidence,
     }))
@@ -176,11 +175,11 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
 
   // Continuing takes complete rows only (anything else blocks it). The saved
   // draft takes every row with something in it, so an item still waiting on
-  // its price survives a refresh or a trip Back; its price is saved as 0.
+  // its price survives a refresh or a trip Back; it is saved as 0, marked missing.
   function currentResult(onlyComplete = true): ReviewResult {
     const rows = onlyComplete ? items.filter(isComplete) : items.filter(i => !isEmptyRow(i))
     return {
-      items: rows.map(i => ({ id: i.id, name: i.name, price: parseAmount(i.priceStr) || 0, assignedTo: i.assignedTo, confidence: i.confidence })),
+      items: rows.map(i => ({ id: i.id, name: i.name, price: parseAmount(i.priceStr) || 0, priceMissing: !hasPrice(i) || undefined, assignedTo: i.assignedTo, confidence: i.confidence })),
       tax: Math.max(0, parseAmount(tax) || 0),
       tip: Math.max(0, parseAmount(tip) || 0),
       total: computedTotal,

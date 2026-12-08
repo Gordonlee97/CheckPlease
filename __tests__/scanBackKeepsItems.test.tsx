@@ -79,6 +79,22 @@ async function scanLineEnd() {
 const itemRows = () => [...container.querySelectorAll<HTMLButtonElement>('ul li button')]
 const itemNames = () => itemRows().map(r => r.querySelector('span > span')!.textContent)
 
+describe('a scanned price that could not be read', () => {
+  it('reaches Review as missing, not as free', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ items: [{ name: 'Smudge', price: 0, priceMissing: true }], subtotal: 0, tax: 0, tip: 0, total: 0 }),
+    })
+    act(() => root.render(<NewSplitPage />))
+    addPerson('Alex')
+    addPerson('Sam')
+    act(() => button("That's everyone")!.click())
+    await scanReceipt()
+
+    expect(itemRows()[0].textContent).toContain('Add price')
+  })
+})
+
 describe('coming back to the Scan step after scanning', () => {
   it('keeps edited items when moving forward again, without rescanning', async () => {
     act(() => root.render(<NewSplitPage />))

@@ -33,6 +33,24 @@ describe('reconcileLowConfidence', () => {
     expect(result.items[0].confidence).toBeLessThan(LOW_CONFIDENCE)
   })
 
+  it('keeps the price missing when the Claude re-read could not give one', () => {
+    const result = reconcileLowConfidence(
+      azure([{ name: 'Burrito', price: 2, confidence: 0.4 }]),
+      claude([{ name: 'Burrito', price: 0, priceMissing: true }]),
+    )
+    expect(result.items[0].priceMissing).toBe(true)
+  })
+
+  // Claude's 0 may mean "unreadable", so it can't vouch for Azure's
+  it('keeps the warning, without blocking, when both read a shaky 0', () => {
+    const result = reconcileLowConfidence(
+      azure([{ name: 'Water', price: 0, confidence: 0.4 }]),
+      claude([{ name: 'Water', price: 0, priceMissing: true }]),
+    )
+    expect(result.items[0].confidence).toBe(0.4)
+    expect(result.items[0].priceMissing).toBeUndefined()
+  })
+
   it('clears the warning when both sources agree on the price', () => {
     const result = reconcileLowConfidence(
       azure([{ name: 'Burrito', price: 20, confidence: 0.4 }]),

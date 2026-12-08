@@ -11,6 +11,7 @@ export interface Item {
   id: string
   name: string
   price: number        // full line price (quantity already multiplied)
+  priceMissing?: boolean // not read or not typed yet; a price of 0 without it is a free item
   assignedTo: string[] // person ids; cost splits equally among all listed
   confidence?: number  // 0–1 from Azure DI; absent when Claude parsed
 }
@@ -31,7 +32,7 @@ export interface Session {
 export interface ScanResult {
   label?: string
   currency?: string    // ISO 4217, when the receipt says
-  items: Array<{ name: string; price: number; confidence?: number }>
+  items: Array<{ name: string; price: number; priceMissing?: boolean; confidence?: number }>
   subtotal: number
   tax: number
   tip: number
