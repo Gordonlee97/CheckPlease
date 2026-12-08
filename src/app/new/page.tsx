@@ -16,7 +16,7 @@ import { Assign } from '@/components/steps/Assign'
 import { SummaryView } from '@/components/steps/SummaryView'
 import { ProgressBar } from '@/components/ProgressBar'
 import { computeSplit } from '@/lib/splitting'
-import { ArrowRight } from 'lucide-react'
+import { ArrowDown, ArrowRight } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -37,13 +37,22 @@ interface NextButtonProps {
   label: string
   disabled: boolean
   onClick: () => void
+  // Points down the page, at what still needs doing, rather than on to the next step
+  jump?: boolean
 }
 
-function NextButton({ label, disabled, onClick }: NextButtonProps) {
+function NextButton({ label, disabled, onClick, jump }: NextButtonProps) {
+  const Icon = jump ? ArrowDown : ArrowRight
   return (
-    <Button fullWidth onClick={() => onClick()} disabled={disabled}>
+    <Button
+      variant={jump ? 'secondary' : 'primary'}
+      fullWidth
+      onClick={() => onClick()}
+      disabled={disabled}
+      aria-label={jump ? `${label}, go to the next one` : undefined}
+    >
       {label}
-      <ArrowRight aria-hidden="true" className="size-[18px]" strokeWidth={2} />
+      <Icon aria-hidden="true" className="size-[18px]" strokeWidth={2} />
     </Button>
   )
 }
@@ -168,8 +177,7 @@ export default function NewSplitPage() {
       toStep === 'summary' ||
       (toStep === 'people' && draft.people.length >= 2) ||
       (toStep === 'scan' && !!scannedFile) ||
-      (toStep === 'review' && draft.items.some(i => i.name.trim() && !i.priceMissing)) ||
-      (toStep === 'assign' && draft.items.every(i => i.assignedTo.length > 0))
+      (toStep === 'review' && draft.items.some(i => i.name.trim() && !i.priceMissing))
     )
 
     // Navigating back: un-complete the target step and everything forward (#5)
@@ -307,6 +315,8 @@ export default function NewSplitPage() {
     : []
   const { toast, toastId, sharing, shareLink, copyText } = useShareActions(session, shares)
 
+  const leftToAssign = step === 'assign' ? draft.items.filter(i => i.assignedTo.length === 0).length : 0
+
   let actions: React.ReactNode = null
   if (step === 'summary') {
     actions = (
@@ -338,8 +348,11 @@ export default function NewSplitPage() {
           <p className="text-center text-sm text-text-muted">Add at least 2 people</p>
         )}
         <NextButton
-          label={step === 'scan' && !canProceed && scannedFile ? 'Scanning…' : STEP_BTN_LABEL[step]}
-          disabled={!canProceed}
+          label={leftToAssign > 0 ? `${leftToAssign} left to assign`
+            : step === 'scan' && !canProceed && scannedFile ? 'Scanning…'
+            : STEP_BTN_LABEL[step]}
+          disabled={step !== 'assign' && !canProceed}
+          jump={leftToAssign > 0}
           onClick={() => stepRef.current?.submit()}
         />
       </>
@@ -412,7 +425,6 @@ export default function NewSplitPage() {
               onDone={handleAssignDone}
               onEdit={items => setDraft(d => ({ ...d, items }))}
               ref={stepRef}
-              onReadyChange={setCanProceed}
             />
           )}
           {step === 'summary' && (

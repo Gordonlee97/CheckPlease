@@ -3,7 +3,7 @@
 import { useState, useImperativeHandle, useRef, useEffect, type CSSProperties, type Ref } from 'react'
 import { Toggle } from '@ui-sdk/react/toggle'
 import { Progress, ProgressIndicator, ProgressTrack } from '@ui-sdk/react/progress'
-import { ArrowDown, Check, TriangleAlert, Users } from 'lucide-react'
+import { Check, TriangleAlert, Users } from 'lucide-react'
 import type { Item, Person } from '@/lib/types'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { PageTitle } from '@/components/ui/Screen'
@@ -26,10 +26,9 @@ interface Props {
   // Fires on every assignment change so the saved draft survives a refresh
   onEdit?: (items: Item[]) => void
   ref?: Ref<{ submit: () => void }>
-  onReadyChange?: (ready: boolean) => void
 }
 
-export function Assign({ people, items: initialItems, tax, tip, total, currency, onDone, onEdit, ref, onReadyChange }: Props) {
+export function Assign({ people, items: initialItems, tax, tip, total, currency, onDone, onEdit, ref }: Props) {
   const [items, setItems] = useState<Item[]>(initialItems)
   const itemCardRefs = useRef<Record<string, HTMLLIElement | null>>({})
 
@@ -86,16 +85,17 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
   const runningTotals = computeSplit(people, items, tax, tip, total, currency)
 
   const unassigned = items.filter(i => i.assignedTo.length === 0)
-  const canContinue = unassigned.length === 0
   const assignedCount = items.length - unassigned.length
   const assignedLabel = `${assignedCount} of ${items.length} items assigned`
 
-  // No deps: rebuilt each render so submit() always sees the current items
-  useImperativeHandle(ref, () => ({ submit: () => onDone(items) }))
-
-  useEffect(() => {
-    onReadyChange?.(canContinue)
-  }, [canContinue, onReadyChange])
+  // No deps: rebuilt each render so submit() always sees the current items.
+  // With items still unassigned it goes to the first of them instead of moving on.
+  useImperativeHandle(ref, () => ({
+    submit: () => {
+      if (unassigned.length === 0) return onDone(items)
+      itemCardRefs.current[unassigned[0].id]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    },
+  }))
 
   const onEditRef = useRef(onEdit)
   useEffect(() => { onEditRef.current = onEdit })
@@ -208,22 +208,10 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
         })}
       </ul>
 
-      {!canContinue && (
-        <div className="sticky bottom-0 z-10 -mx-5 mt-3 flex items-center justify-between gap-3 border-t border-border bg-bg px-5 py-2">
-          <p role="status" className="text-sm text-warn">
-            {unassigned.length} left to assign
-          </p>
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-label="Go to next unassigned item"
-            onClick={() => itemCardRefs.current[unassigned[0].id]?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-          >
-            <ArrowDown aria-hidden="true" className="size-4" strokeWidth={1.5} />
-            Next
-          </Button>
-        </div>
-      )}
+      {/* The page's bottom button shows this count; a new button label isn't read out */}
+      <p role="status" className="sr-only">
+        {unassigned.length > 0 ? `${unassigned.length} left to assign` : 'All items assigned'}
+      </p>
     </div>
   )
 }
