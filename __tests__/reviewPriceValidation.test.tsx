@@ -22,10 +22,10 @@ afterEach(() => {
   container.remove()
 })
 
-// A scan that read the name but not the amount leaves price 0
+// A scan that read the name but not the amount marks the price missing
 const scanned: Item[] = [
   { id: '1', name: 'Tacos', price: 12, assignedTo: [] },
-  { id: '2', name: 'Mystery item', price: 0, assignedTo: [] },
+  { id: '2', name: 'Mystery item', price: 0, priceMissing: true, assignedTo: [] },
 ]
 
 function render(items: Item[]) {
@@ -109,6 +109,39 @@ describe('Review: item missing a price', () => {
     type(panelPrice(), '4.00')
     expect(ready(onReadyChange)).toBe(false)
     expect(container.textContent).toContain('needs a name')
+  })
+})
+
+// A free refill or comped dish is printed as 0.00: that is a price
+describe('Review: free items', () => {
+  const withFree: Item[] = [
+    { id: '1', name: 'Tacos', price: 12, assignedTo: [] },
+    { id: '2', name: 'Water', price: 0, assignedTo: [] },
+  ]
+
+  it('accepts a scanned 0.00 and lets the user continue', () => {
+    const { onDone, onReadyChange, ref } = render(withFree)
+    expect(container.textContent).toContain('$0.00')
+    expect(container.textContent).not.toContain('Add price')
+    openRow(1)
+    expect(panelPrice().value).toBe('0.00')
+    expect(ready(onReadyChange)).toBe(true)
+    act(() => ref.current!.submit())
+    expect((onDone.mock.calls[0][0] as ReviewResult).items.map(i => i.price)).toEqual([12, 0])
+  })
+
+  it('accepts a typed 0 for an unread price', () => {
+    const { onReadyChange } = render(scanned)
+    openRow(1)
+    type(panelPrice(), '0')
+    expect(ready(onReadyChange)).toBe(true)
+  })
+
+  it('keeps an unread price unread through the saved draft', () => {
+    const onEdit = jest.fn()
+    act(() => root.render(<Review items={scanned} tax={0} tip={0} onDone={jest.fn()} onEdit={onEdit} />))
+    const saved = (onEdit.mock.calls.at(-1)![0] as ReviewResult).items
+    expect(saved.map(i => i.priceMissing)).toEqual([undefined, true])
   })
 })
 

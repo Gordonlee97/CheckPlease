@@ -177,7 +177,7 @@ export default function NewSplitPage() {
       toStep === 'summary' ||
       (toStep === 'people' && draft.people.length >= 2) ||
       (toStep === 'scan' && !!scannedFile) ||
-      (toStep === 'review' && draft.items.some(i => i.name.trim() && i.price > 0))
+      (toStep === 'review' && draft.items.some(i => i.name.trim() && !i.priceMissing))
     )
 
     // Navigating back: un-complete the target step and everything forward (#5)
@@ -214,6 +214,7 @@ export default function NewSplitPage() {
       id: uuidv4(),
       name: i.name,
       price: i.price,
+      priceMissing: i.priceMissing,
       assignedTo: [],
       confidence: i.confidence,
     }))

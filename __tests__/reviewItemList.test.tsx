@@ -25,7 +25,7 @@ afterEach(() => {
 const items: Item[] = [
   { id: '1', name: 'Pie', price: 5, assignedTo: [] },
   { id: '2', name: 'Happy hour', price: -2, assignedTo: [] },
-  { id: '3', name: 'Mystery', price: 0, assignedTo: [] },
+  { id: '3', name: 'Mystery', price: 0, priceMissing: true, assignedTo: [] },
 ]
 
 const render = async (list: Item[]) => {

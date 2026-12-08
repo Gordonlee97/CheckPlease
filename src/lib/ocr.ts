@@ -28,11 +28,15 @@ export function parseAzureResponse(azureResult: AzureAnalyzeResponse): ScanResul
   if (!doc) return null
 
   const fields: AzureReceiptFields = doc.fields ?? {}
-  const itemsArray = (fields.Items?.valueArray ?? []).map(entry => ({
-    name: entry.valueObject?.Description?.valueString ?? 'Unknown item',
-    price: entry.valueObject?.TotalPrice?.valueCurrency?.amount ?? 0,
-    confidence: entry.valueObject?.TotalPrice?.confidence as number | undefined,
-  }))
+  const itemsArray = (fields.Items?.valueArray ?? []).map(entry => {
+    const amount = entry.valueObject?.TotalPrice?.valueCurrency?.amount
+    return {
+      name: entry.valueObject?.Description?.valueString ?? 'Unknown item',
+      price: amount ?? 0,
+      priceMissing: amount == null || undefined,
+      confidence: entry.valueObject?.TotalPrice?.confidence as number | undefined,
+    }
+  })
 
   // Azure tags each amount with a currency; the total is the most reliable one
   const currency = normalizeCurrency(
@@ -113,10 +117,11 @@ export function reconcileLowConfidence(azure: ScanResult, claude: ScanResult): S
 
     // Agreement from two readers is as good as a confident read
     if (Math.abs(match.price - item.price) < 0.01) {
-      return { ...item, price: item.price, confidence: undefined }
+      // unless Claude's is a 0 it may not have read: then the warning stays
+      return match.priceMissing ? item : { ...item, price: item.price, confidence: undefined }
     }
     // They disagree: trust Claude's price, but keep the warning so it gets checked
-    return { ...item, price: match.price }
+    return { ...item, price: match.price, priceMissing: match.priceMissing }
   })
 
   return { ...azure, items, label: azure.label ?? claude.label, currency: azure.currency ?? claude.currency }
@@ -130,6 +135,8 @@ export function claudeReceiptToScanResult(receipt: ClaudeReceipt | null): ScanRe
   if (!receipt) return null
   return {
     ...receipt,
+    // The schema can't say "unreadable", so a 0 from Claude still asks the diner
+    items: receipt.items.map(i => ({ ...i, priceMissing: i.price === 0 || undefined })),
     label: receipt.label ?? undefined,
     currency: normalizeCurrency(receipt.currency),
   }

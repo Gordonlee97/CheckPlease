@@ -63,6 +63,14 @@ describe('parseAzureResponse', () => {
     expect(result!.total).toBe(33.8)
   })
 
+  it('tells a price it could not read apart from a printed 0.00', () => {
+    const result = parseAzureResponse({ analyzeResult: { documents: [{ fields: { Items: { valueArray: [
+      { valueObject: { Description: { valueString: 'Water' }, TotalPrice: { valueCurrency: { amount: 0 } } } },
+      { valueObject: { Description: { valueString: 'Smudge' } } },
+    ] } } }] } })
+    expect(result!.items.map(i => [i.price, i.priceMissing])).toEqual([[0, undefined], [0, true]])
+  })
+
   it('defaults tip to 0 when absent', () => {
     const result = parseAzureResponse(azureNoTip)
     expect(result).not.toBeNull()
@@ -100,6 +108,14 @@ describe('claudeReceiptToScanResult', () => {
     expect(result).toEqual({
       label: 'Taco House', currency: 'USD', items: [{ name: 'Tacos', price: 12 }], subtotal: 12, tax: 1.2, tip: 0, total: 13.2,
     })
+  })
+
+  // Claude has no way to say "unreadable", so its zeros still ask the diner
+  it('marks a 0 price as missing', () => {
+    const result = claudeReceiptToScanResult({
+      label: null, currency: null, items: [{ name: 'Smudge', price: 0 }], subtotal: 0, tax: 0, tip: 0, total: 0,
+    })
+    expect(result!.items[0].priceMissing).toBe(true)
   })
 
   it('turns a null label into undefined', () => {
