@@ -250,7 +250,7 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
                 type="button"
                 ref={el => { rowButtonRefs.current[item.id] = el }}
                 onClick={() => openItem(item.id)}
-                className="flex min-h-16 w-full items-center gap-3 py-3 pr-2 pl-4 text-left transition-colors hover:bg-raised focus-visible:-outline-offset-2"
+                className="flex min-h-16 w-full items-center gap-3 py-3 pr-2 pl-4 text-left transition-colors hover:bg-raised focus-visible:-outline-offset-2 active:bg-hover"
               >
                 <span className="min-w-0 grow">
                   <span className={cn('block wrap-break-word', !item.name.trim() && 'text-danger')}>{item.name.trim() || 'Add name'}</span>
@@ -318,6 +318,7 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
               id={`${uid}-item-price`}
               type="text"
               inputMode="decimal"
+              enterKeyHint="done"
               placeholder="0.00"
               className={cn('tabular-nums', isLowConfidence(editing) && 'border-warn')}
               value={editing.priceStr}
@@ -396,6 +397,7 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
                 id={`${uid}-${name}`}
                 type="text"
                 inputMode="decimal"
+                enterKeyHint={name === 'Tax' ? 'next' : 'done'}
                 placeholder="0.00"
                 className="box-content bg-transparent text-right tabular-nums outline-none"
                 // A point or comma is about half a digit wide; empty fits the 0.00 hint

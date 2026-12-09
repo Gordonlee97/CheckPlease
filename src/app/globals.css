@@ -45,6 +45,18 @@
     cursor: pointer;
   }
 
+  /* Taps act at once, with no double-tap zoom */
+  button, a, [role="button"], summary {
+    touch-action: manipulation;
+  }
+
+  /* A long press on a control shouldn't select its label */
+  button, [role="button"] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-gold);
     outline-offset: 2px;
@@ -95,7 +107,7 @@ input, select, textarea {
   from { scale: 1.12; color: var(--color-gold); }
 }
 @keyframes pop {
-  from { opacity: 0; scale: 0.4; }
+  from { opacity: 0; scale: 0.85; }
 }
 /* The receipt feeds out from the top, like it's being printed */
 @keyframes print {
@@ -159,6 +171,7 @@ input, select, textarea {
     max-width: 26rem;
     max-height: calc(var(--visual-viewport-height, 100dvh) - 48px);
     overflow-y: auto;
+    overscroll-behavior: contain;
     border: 1px solid var(--color-border);
     border-radius: 20px;
     background: var(--color-surface);
@@ -211,6 +224,7 @@ input, select, textarea {
   .drawer-body {
     max-height: calc(var(--visual-viewport-height, 100dvh) - 80px);
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 16px 20px calc(20px + env(safe-area-inset-bottom));
   }
 }
@@ -222,10 +236,10 @@ input, select, textarea {
   }
 
   .animate-slide-from-right {
-    animation: slide-from-right 320ms var(--ease-soft) backwards;
+    animation: slide-from-right 260ms var(--ease-soft) backwards;
   }
   .animate-slide-from-left {
-    animation: slide-from-left 320ms var(--ease-soft) backwards;
+    animation: slide-from-left 260ms var(--ease-soft) backwards;
   }
   .animate-route-enter {
     animation: route-enter 240ms ease-out backwards;

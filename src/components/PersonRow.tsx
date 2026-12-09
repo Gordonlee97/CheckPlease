@@ -35,7 +35,7 @@ export function PersonRow({ name, color, venmoHandle, onVenmoChange, onRemove }:
           type="button"
           onClick={e => removeWithExit(e.currentTarget.closest('li'), onRemove)}
           aria-label={`Remove ${name}`}
-          className="grid size-11 shrink-0 place-items-center rounded-[10px] text-text-muted transition-colors hover:bg-raised hover:text-text-primary"
+          className="grid size-11 shrink-0 place-items-center rounded-[10px] text-text-muted transition-colors hover:bg-raised hover:text-text-primary active:bg-hover"
         >
           <X aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
         </button>
