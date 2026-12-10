@@ -145,6 +145,37 @@ describe('computeSplit', () => {
     expect(g.total).toBe(13)
   })
 
+  describe('when every item is free, tax and tip split evenly', () => {
+    it('two people with one free item share tax and tip equally', () => {
+      const items: Item[] = [{ id: '1', name: 'Water', price: 0, assignedTo: ['g'] }]
+      const result = computeSplit([gordon, sarah], items, 3, 1, 4)
+      for (const r of result) {
+        expect(r.taxShare).toBe(1.5)
+        expect(r.tipShare).toBe(0.5)
+      }
+    })
+
+    it('three people: shares add up exactly to the tax', () => {
+      const items: Item[] = [
+        { id: '1', name: 'Water', price: 0, assignedTo: ['g', 's'] },
+        { id: '2', name: 'Bread', price: 0, assignedTo: [] },
+      ]
+      const result = computeSplit([gordon, sarah, mike], items, 1, 0, 1)
+      expect(result.map(r => r.taxShare).sort()).toEqual([0.33, 0.33, 0.34])
+      for (const r of result) {
+        expect(Math.round((r.itemSubtotal + r.taxShare + r.tipShare) * 100)).toBe(Math.round(r.total * 100))
+      }
+      expect(result.reduce((a, r) => a + Math.round(r.total * 100), 0)).toBe(100)
+    })
+
+    it('splits whole-unit tax evenly in a currency without cents', () => {
+      const items: Item[] = [{ id: '1', name: 'Tea', price: 0, assignedTo: ['g'] }]
+      const result = computeSplit([gordon, sarah, mike], items, 100, 0, 100, 'JPY')
+      expect(result.map(r => r.taxShare).sort()).toEqual([33, 33, 34])
+      for (const r of result) expect(Number.isInteger(r.total)).toBe(true)
+    })
+  })
+
   it('ignores assignments to people no longer in the split', () => {
     // Bob was removed after assigning; his id is still on the shared item
     const items: Item[] = [
