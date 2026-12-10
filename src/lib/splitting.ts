@@ -60,7 +60,10 @@ export function computeSplit(
   // Assign step don't charge the first person for everyone's tax.
   const receiptItemUnits = items.reduce((sum, item) => sum + toUnits(item.price), 0)
   const assignedUnits = subtotalUnits.reduce((a, b) => a + b, 0)
-  const weights = [...subtotalUnits, Math.max(0, receiptItemUnits - assignedUnits)]
+  const itemWeights = [...subtotalUnits, Math.max(0, receiptItemUnits - assignedUnits)]
+  // With every item free there is nothing to be proportional to, so split
+  // tax and tip evenly between people instead of charging nobody.
+  const weights = itemWeights.some(w => w > 0) || people.length === 0 ? itemWeights : [...people.map(() => 1), 0]
   const weightTotal = weights.reduce((a, b) => a + b, 0)
   const taxUnits = allocateProportionally(toUnits(tax), weights, weightTotal)
   const tipUnits = allocateProportionally(toUnits(tip), weights, weightTotal)
