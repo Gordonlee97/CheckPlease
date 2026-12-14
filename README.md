@@ -67,7 +67,7 @@ When you share a link, your friends open a read-only page with everyone's totals
 Say Alex and Sam share a $12 appetizer, and Alex also orders a $20 entrée.
 
 1. **Items:** Shared items are split evenly. Alex's items come to $6 + $20 = $26, and Sam's to $6.
-2. **Tax and tip:** These are split in proportion to what each person ordered. The food total is $32, and Alex's share of it is $26, so Alex pays 26/32 (about 81%) of the tax and tip. Sam pays the rest.
+2. **Tax and tip:** These are split in proportion to what each person ordered. The food total is $32, and Alex's share of it is $26, so Alex pays 26/32 (about 81%) of the tax and tip. Sam pays the rest. If every item is 0.00, there's nothing to be proportional to, so tax and tip are split evenly.
 3. **Rounding:** Every amount is rounded to the cent. If rounding makes the totals a few cents off from the bill, the difference goes to the person with the largest total.
 
 This is how most people would split a bill by hand, just faster and without the arithmetic mistakes.
@@ -262,7 +262,7 @@ tipShare     = itemSubtotal / Σ all item prices × tip
 total        = itemSubtotal + taxShare + tipShare       (each rounded to cents)
 ```
 
-The denominator is the sum of item prices after the user's edits, not the subtotal printed on the receipt. If the rounded totals differ from the receipt total by 5¢ or less, the difference is added to the largest share (to its tax, then tip, then items). Larger differences are left alone because they mean the inputs don't agree, and forcing them into one share could produce negative values.
+The denominator is the sum of item prices after the user's edits, not the subtotal printed on the receipt, so unassigned items hold back their share of tax and tip. If no item has a price above zero, tax and tip are split evenly between people. If the rounded totals differ from the receipt total by 5¢ or less, the difference is added to the largest share (to its tax, then tip, then items). Larger differences are left alone because they mean the inputs don't agree, and forcing them into one share could produce negative values.
 
 ### State and persistence
 
@@ -283,13 +283,12 @@ The denominator is the sum of item prices after the user's edits, not the subtot
 npm test
 ```
 
-The unit tests cover the pure logic, which is where the math and parsing live:
+The Jest tests in `__tests__/` cover:
 
-- `__tests__/splitting.test.ts`: proportional tax/tip, shared items, and rounding
-- `__tests__/ocr.test.ts`: Azure and Claude response parsing
-- `__tests__/share.test.ts`: link encode/decode round-trip and text formatting
-
-UI components and the `/api/scan` route don't have automated tests.
+- **Logic:** tax and tip splitting, rounding, OCR response parsing, share-link encoding, money formatting, and rate limiting
+- **Storage:** split history, saved groups, and the in-progress draft
+- **The `/api/scan` route:** including its time budget
+- **UI:** the wizard steps, dialogs, and the share page, run under jsdom
 
 ## Deployment
 
