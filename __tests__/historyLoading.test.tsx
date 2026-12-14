@@ -12,8 +12,9 @@ jest.mock('next/navigation', () => ({
 
 // Held open so the render can be inspected mid-read, the way a slow device sees it
 let resolveSession: (s: unknown) => void
+let rejectSession: (e: Error) => void
 jest.mock('../src/lib/storage', () => ({
-  getSession: jest.fn(() => new Promise(res => { resolveSession = res })),
+  getSession: jest.fn(() => new Promise((res, rej) => { resolveSession = res; rejectSession = rej })),
   deleteSession: jest.fn(),
 }))
 
@@ -69,5 +70,22 @@ describe('history page: waiting on the saved split', () => {
     expect(container.textContent).toContain('Cafe')
     expect(container.textContent).not.toContain('Loading split')
     expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('says the split is missing instead of silently going home', async () => {
+    act(() => root.render(<HistoryPage />))
+    await act(async () => { resolveSession(undefined) })
+
+    expect(container.querySelector('h1')?.textContent).toBe('Split not found')
+    expect(container.querySelector('a')?.getAttribute('href')).toBe('/')
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('says so when storage can’t be read, rather than loading forever', async () => {
+    act(() => root.render(<HistoryPage />))
+    await act(async () => { rejectSession(new Error('blocked')) })
+
+    expect(container.querySelector('h1')?.textContent).toBe('Couldn’t open this split')
+    expect(container.textContent).not.toContain('Loading split')
   })
 })

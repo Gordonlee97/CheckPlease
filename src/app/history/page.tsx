@@ -10,6 +10,7 @@ import type { Session } from '@/lib/types'
 import { SummaryView } from '@/components/steps/SummaryView'
 import { PageLoading } from '@/components/ui/PageLoading'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { MessagePage } from '@/components/ui/MessagePage'
 import { buttonClass } from '@/components/ui/Button'
 
 function HistoryContent() {
@@ -17,16 +18,22 @@ function HistoryContent() {
   const id = searchParams.get('id') ?? ''
   const router = useRouter()
   const [session, setSession] = useState<Session | null>(null)
+  const [problem, setProblem] = useState<'missing' | 'unreadable' | null>(null)
 
   useEffect(() => {
-    if (!id) { router.replace('/'); return }
-    getSession(id).then(s => {
-      if (!s) router.replace('/')
-      else setSession(s)
-    })
-  }, [id, router])
+    if (!id) return
+    getSession(id).then(
+      s => s ? setSession(s) : setProblem('missing'),
+      () => setProblem('unreadable')
+    )
+  }, [id])
 
-  // Redirects on a missing id, so this is the IndexedDB read, not a dead end
+  if (!id || problem === 'missing') {
+    return <MessagePage title="Split not found">It isn’t saved on this device. It may have been deleted.</MessagePage>
+  }
+  if (problem === 'unreadable') {
+    return <MessagePage title="Couldn’t open this split">Your browser wouldn’t let CheckPlease read it. Try reloading the page.</MessagePage>
+  }
   if (!session) return <PageLoading label="Loading split…" />
 
   async function handleDelete() {
