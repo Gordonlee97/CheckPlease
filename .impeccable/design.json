@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-14T00:00:00Z",
+  "title": "Design System: CheckPlease",
+  "extensions": {
+    "shadows": [
+      { "name": "sheet", "value": "0 24px 48px rgba(0,0,0,0.45)", "purpose": "Dialogs." },
+      { "name": "drawer", "value": "0 -16px 48px rgba(0,0,0,0.45)", "purpose": "Bottom drawers." },
+      { "name": "gold-sheen", "value": "inset 0 1px 0 rgba(255,255,255,0.25)", "purpose": "Primary button." }
+    ],
+    "motion": [
+      { "name": "ease-soft", "value": "cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "Entrances and state changes." }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action on a screen.",
+      "html": "<button class=\"ds-btn-primary\">New split</button>",
+      "css": ".ds-btn-primary { min-height: 48px; padding: 0 20px; border: 0; border-radius: 10px; background: #d3ae57; color: #1d1912; font: 500 15px Inter, system-ui, sans-serif; box-shadow: inset 0 1px 0 rgba(255,255,255,0.25); } .ds-btn-primary:hover { background: #dfbd6c; } .ds-btn-primary:focus-visible { outline: 2px solid #d3ae57; outline-offset: 2px; } .ds-btn-primary:active { transform: scale(0.98); }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Alternative actions.",
+      "html": "<button class=\"ds-btn-secondary\">Copy text</button>",
+      "css": ".ds-btn-secondary { min-height: 48px; padding: 0 20px; border: 1px solid #757064; border-radius: 10px; background: #262421; color: #efe9de; font: 500 15px Inter, system-ui, sans-serif; } .ds-btn-secondary:hover { background: #302d29; } .ds-btn-secondary:focus-visible { outline: 2px solid #d3ae57; outline-offset: 2px; } .ds-btn-secondary:active { transform: scale(0.98); }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Names, prices and handles.",
+      "html": "<input class=\"ds-input\" placeholder=\"Name\">",
+      "css": ".ds-input { min-height: 48px; width: 100%; padding: 0 12px; border: 1px solid #757064; border-radius: 10px; background: #151412; color: #efe9de; font: 16px Inter, system-ui, sans-serif; } .ds-input::placeholder { color: #979084; } .ds-input:focus-visible { outline: 2px solid #d3ae57; outline-offset: 0; }"
+    },
+    {
+      "name": "Person Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Assigns an item to a person.",
+      "html": "<button class=\"ds-chip\" aria-pressed=\"false\">Sam</button>",
+      "css": ".ds-chip { min-height: 44px; padding: 0 12px; border: 1px solid #757064; border-radius: 9999px; background: transparent; color: #b3ac9f; font: 14px Inter, system-ui, sans-serif; } .ds-chip:hover { background: #262421; } .ds-chip:focus-visible { outline: 2px solid #d3ae57; outline-offset: 2px; } .ds-chip:active { transform: scale(0.97); }"
+    },
+    {
+      "name": "Receipt",
+      "kind": "custom",
+      "refersTo": "receipt",
+      "description": "Paper block for totals, with a dotted leader.",
+      "html": "<div class=\"ds-receipt\"><div class=\"ds-row\"><span>Sam</span><span class=\"ds-leader\"></span><span>$4.96</span></div></div>",
+      "css": ".ds-receipt { padding: 24px 20px; background: #f3eee2; color: #1d1912; font: 16px Inter, system-ui, sans-serif; } .ds-row { display: flex; align-items: baseline; gap: 8px; } .ds-leader { flex: 1; border-bottom: 2px dotted currentColor; opacity: 0.28; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Check on the Table",
+    "overview": "A paper receipt lying on a dark restaurant table. The screen around it is warm near-black, the paper is where money is read, and gold marks the one thing to do next. It is used one-handed, at the table, often just before people leave.",
+    "keyCharacteristics": [
+      "Dark only; warm neutrals, never blue-grey or pure black.",
+      "Gold for the current step and the main action.",
+      "Paper, torn edges and dotted leaders for totals.",
+      "Playfair for page and sheet titles, Inter for everything else."
+    ],
+    "rules": [
+      { "name": "The Never Color Alone Rule", "body": "A state shown in color also has a word, icon or border style.", "section": "colors" }
+    ],
+    "dos": [
+      "Do use the theme tokens; add a color only in `@theme`.",
+      "Do keep tap targets at least 44px high.",
+      "Do end a dead end with what happened and a way home.",
+      "Do honor `prefers-reduced-motion`."
+    ],
+    "donts": [
+      "Don't add a second accent or a light theme.",
+      "Don't use the receipt paper for general-purpose cards.",
+      "Don't nest cards.",
+      "Don't fade a disabled control with opacity."
+    ]
+  }
+}
