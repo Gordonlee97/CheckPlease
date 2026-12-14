@@ -6,7 +6,7 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 const playfair = Playfair_Display({ subsets: ['latin'], variable: '--font-playfair' })
 
 export const metadata: Metadata = {
-  title: 'CheckPlease',
+  title: { default: 'CheckPlease', template: '%s · CheckPlease' },
   description: 'Split restaurant bills instantly',
   manifest: '/manifest.json',
 }
