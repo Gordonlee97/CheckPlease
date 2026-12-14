@@ -21,6 +21,7 @@ colors:
   danger-hover: "#f5968f"
   warn: "#e8aa62"
   success: "#8fc79a"
+  scrim: "rgba(8, 7, 6, 0.72)"
 typography:
   display:
     fontFamily: "Playfair Display, Georgia, serif"
@@ -38,6 +39,13 @@ typography:
   caption:
     fontFamily: "Inter, system-ui, sans-serif"
     fontSize: "12px"
+  button:
+    fontFamily: "Inter, system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 500
+  initials:
+    fontFamily: "Inter, system-ui, sans-serif"
+    fontSize: "11px"
 rounded:
   control: "10px"
   card: "16px"
@@ -116,6 +124,7 @@ Warm, low-lit neutrals with a single gold accent. The source of truth is the `@t
 
 ### Status
 - **Danger, Warn, Success**: deletion and errors, doubtful scan values, confirmation.
+- **Scrim** (scrim): behind sheets and dialogs, with a 3px blur.
 
 ### Person colors
 Eight hues in `src/lib/personColors.ts` identify people. They are markers and tints behind a name, never text color.
@@ -130,7 +139,7 @@ Eight hues in `src/lib/personColors.ts` identify people. They are markers and ti
 - **Display** (32px, 1.15): one per screen, the page title, balanced wrapping.
 - **Title** (24px): sheet and dialog titles; 20px for the wordmark and receipt heading.
 - **Body** (16px) and **Label** (14px): content and controls; buttons are medium weight, 15px at full size.
-- **Caption** (12px): breakdowns and timestamps.
+- **Caption** (12px): breakdowns and timestamps; 11px only for initials in the small person badge.
 
 Amounts use tabular numerals. Inputs stay at 16px or more so iOS does not zoom.
 
