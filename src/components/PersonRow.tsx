@@ -51,7 +51,7 @@ export function PersonRow({ name, color, venmoHandle, onVenmoChange, onRemove }:
           aria-label={`Venmo handle for ${name} (optional)`}
           value={venmoHandle ?? ''}
           onChange={e => onVenmoChange(e.target.value)}
-          className="min-h-10 min-w-0 flex-1 bg-transparent text-sm text-text-primary outline-none placeholder:text-text-muted"
+          className="min-h-11 min-w-0 flex-1 bg-transparent text-sm text-text-primary outline-none placeholder:text-text-muted"
         />
       </label>
     </li>

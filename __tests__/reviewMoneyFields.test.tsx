@@ -102,6 +102,16 @@ describe('Review: money fields', () => {
     expect(document.activeElement).not.toBe(field('Tip'))
   })
 
+  // The tinted box is what looks tappable, so all of it has to reach the field
+  it('makes the whole tax and tip box a label for its field', () => {
+    render(2.5, 10)
+    for (const name of ['Tax', 'Tip']) {
+      const box = field(name).parentElement as HTMLLabelElement
+      expect(box.tagName).toBe('LABEL')
+      expect(box.control).toBe(field(name))
+    }
+  })
+
   it('reads a comma typed as the decimal point', () => {
     const { onDone, ref } = render(0, 0)
     openRow(0)
