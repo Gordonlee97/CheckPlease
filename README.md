@@ -40,7 +40,7 @@ When the check comes, someone usually ends up doing math on their phone calculat
 - 👥 **Handles shared dishes.** If three people split the nachos, each pays a third.
 - 🧮 **Splits tax and tip fairly.** The more you ordered, the bigger your share of tax and tip.
 - 🔗 **Shares results in one tap.** Send a link that shows everyone their total, or copy a text summary into a group chat.
-- 💸 **Works with Venmo.** Add Venmo handles and request each person's amount from the results screen.
+- 💸 **Works with Venmo.** Add Venmo handles and request each person's amount from the results screen. Friends who open your link get a button to pay you.
 - ⭐ **Remembers your regulars.** Save groups (like "Roommates" or "Work lunch") so you don't have to type names every time.
 - 🕘 **Keeps a history.** Past splits are saved on your phone, so you can look back at who owed what.
 
@@ -56,7 +56,7 @@ A new split has five steps. A progress bar at the top lets you go back to earlie
 | **4. Assign items** | Tap a person's name under each item to assign it to them. Tap several names for a shared item, or **Everyone** for something the table shared. **Split everything equally** assigns every item to the whole table. Running totals and a count of assigned items stay pinned at the top. **Clear** removes every assignment and becomes **Undo** until you tap something else. You can't continue until every item is assigned. Unassigned items have a dashed outline and read **Not assigned yet**. |
 | **5. Totals** | See each person's total and what's in it. Tap **Share link** or **Copy text** to send results, **Show QR code** to let people at the table scan it, or **Request on Venmo** next to a person. Tap **Done** to save the split to your history. |
 
-**Tip:** Tap **Add your Venmo** at the top of the home screen to save your own handle. It's added to the end of the copied text so people know where to pay you.
+**Tip:** Tap **Add your Venmo** at the top of the home screen to save your own handle. It goes in your share links, QR codes and copied text, so friends can pay you.
 
 ### What your friends see
 
@@ -76,7 +76,7 @@ This is how most people would split a bill by hand, just faster and without the 
 
 - **Receipt photo.** The photo is shrunk on your phone and sent to the app's server, which passes it to a receipt-reading service (Microsoft Azure, with Anthropic's Claude as a backup). CheckPlease doesn't store the photo.
 - **Everything else stays on your device.** Names, groups, Venmo handles, and split history are stored in your browser. CheckPlease has no database and no user accounts.
-- **Share links contain the split.** The whole split (names, items, prices, and Venmo handles) is packed into the link itself. Anyone who has the link can see those details, so share it only with the people involved.
+- **Share links contain the split.** The whole split (names, items, prices, and Venmo handles, including the organizer's own) is packed into the link itself. Anyone who has the link can see those details, so share it only with the people involved.
 - **Clearing your browser data** deletes your history and saved groups. They aren't backed up anywhere.
 
 ## FAQ
@@ -275,7 +275,7 @@ The denominator is the sum of item prices after the user's edits, not the subtot
 - **Link:** The whole `Session` is serialized to JSON, compressed with `lz-string`, and placed after `#` in `/share#<payload>`. The hash never reaches the server, and the share page recomputes the split on the client. Links never expire because nothing is stored anywhere.
 - **Text:** `buildPlainText()` produces a chat-friendly summary.
 - **QR:** `buildQrImage()` encodes the same link for scanning at the table. It returns the image's natural size and the summary renders it 1:1 — CSS-scaling a QR smooths module edges and stops dense codes from scanning. Links over 2000 characters (very long receipts) get a "use Share link instead" message rather than an unscannable code.
-- **Venmo:** Each person's card links to `venmo://paycharge?txn=charge&recipients=<handle>&amount=<total>&note=<restaurant>`. A combined "request everyone at once" link was removed because Venmo deep links don't support multiple amounts.
+- **Venmo:** Each person's card links to `venmo://paycharge?txn=charge&recipients=<handle>&amount=<total>&note=<restaurant>`. On a split opened from a link (`/share`), the card instead offers `txn=pay` to the organizer's handle carried in the link. A combined "request everyone at once" link was removed because Venmo deep links don't support multiple amounts.
 
 ## Testing
 

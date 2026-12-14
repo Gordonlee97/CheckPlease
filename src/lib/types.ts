@@ -27,6 +27,7 @@ export interface Session {
   tax: number          // from receipt
   tip: number          // from receipt; 0 if absent
   total: number        // from receipt
+  payTo?: string       // organizer's Venmo handle; only ever set on a share link
 }
 
 export interface ScanResult {
