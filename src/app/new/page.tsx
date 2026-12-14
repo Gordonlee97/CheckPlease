@@ -398,6 +398,7 @@ export default function NewSplitPage() {
               onManualEntry={handleManualEntry}
               ref={stepRef}
               onReadyChange={setCanProceed}
+              itemCount={draft.items.length}
             />
           )}
           {step === 'review' && (
