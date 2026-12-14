@@ -51,6 +51,8 @@ function addByTap(name: string) {
   act(() => button('Add').click())
 }
 
+const openVenmo = () => act(() => container.querySelector<HTMLButtonElement>('[aria-label="Add Venmo for Alex"]')!.click())
+
 // Phones otherwise capitalise and "correct" handles: jsmith99 → Jsmith99
 function expectPlainTextEntry(input: HTMLInputElement) {
   expect(input.getAttribute('autocapitalize')).toBe('none')
@@ -62,12 +64,14 @@ describe('Venmo handle boxes take the handle as typed', () => {
   it('on the Who is splitting step', () => {
     act(() => root.render(<AddPeople onDone={jest.fn()} />))
     addByTap('Alex')
+    openVenmo()
     expectPlainTextEntry(container.querySelector('input[placeholder="Venmo handle (optional)"]')!)
   })
 
   it('in the group editor', async () => {
     await act(async () => root.render(<GroupEditorPage />))
     addByTap('Alex')
+    openVenmo()
     expectPlainTextEntry(container.querySelector('input[placeholder="Venmo handle (optional)"]')!)
   })
 

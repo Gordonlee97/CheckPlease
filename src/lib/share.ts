@@ -56,10 +56,24 @@ export function decodeSession(encoded: string): Session | null {
   }
 }
 
+// Real ids are 36-character UUIDs repeated on every assignment, which pushed a
+// seven-person bill past what a QR code holds. A link only needs them distinct,
+// and shows nothing that depends on the scan confidence.
+function compact(session: Session): Session {
+  const ids = new Map(session.people.map((person, i) => [person.id, String(i)]))
+  return {
+    ...session,
+    id: '',
+    people: session.people.map((person, i) => ({ ...person, id: String(i) })),
+    items: session.items.map(({ name, price, assignedTo }, i) =>
+      ({ id: String(i), name, price, assignedTo: assignedTo.flatMap(id => ids.get(id) ?? []) })),
+  }
+}
+
 export function buildShareUrl(session: Session): string {
   // A handle saved before it was validated stays out of the link altogether
   const payTo = session.payTo && VENMO_HANDLE.test(session.payTo) ? session.payTo : undefined
-  const encoded = encodeSession({ ...session, payTo })
+  const encoded = encodeSession(compact({ ...session, payTo }))
   // A configured base may end in "/"; joining it as is gave "//share"
   const base = (process.env.NEXT_PUBLIC_SHARE_BASE_URL || window.location.origin).replace(/\/+$/, '')
   return `${base}/share#${encoded}`
