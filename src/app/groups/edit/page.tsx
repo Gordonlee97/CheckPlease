@@ -27,6 +27,8 @@ function GroupEditorContent() {
   const [groupName, setGroupName] = useState('')
   const [people, setPeople] = useState<EditablePerson[]>([])
   const [newName, setNewName] = useState('')
+  // The name already listed that was just typed again
+  const [duplicate, setDuplicate] = useState('')
   const nameInputRef = useRef<HTMLInputElement>(null)
   const [exiting, setExiting] = useState(false)
 
@@ -47,7 +49,8 @@ function GroupEditorContent() {
   function addPerson() {
     const trimmed = newName.trim()
     if (!trimmed) return
-    if (people.some(p => p.name.toLowerCase() === trimmed.toLowerCase())) return
+    const existing = people.find(p => p.name.toLowerCase() === trimmed.toLowerCase())
+    if (existing) return setDuplicate(existing.name)
     setPeople(prev => [...prev, {
       key: uuidv4(),
       name: trimmed,
@@ -59,6 +62,7 @@ function GroupEditorContent() {
   }
 
   function removePerson(key: string) {
+    setDuplicate('')
     setPeople(prev => prev.filter(p => p.key !== key))
   }
 
@@ -133,7 +137,7 @@ function GroupEditorContent() {
             ref={nameInputRef}
             placeholder="Name"
             value={newName}
-            onChange={e => setNewName(e.target.value)}
+            onChange={e => { setNewName(e.target.value); setDuplicate('') }}
             onKeyDown={e => { if (e.key === 'Enter') addPerson() }}
           />
           <Button variant="secondary" onClick={() => addPerson()} className="shrink-0">
@@ -141,6 +145,8 @@ function GroupEditorContent() {
             Add
           </Button>
         </div>
+        {/* Always present so the message is read out when it lands */}
+        <p role="status" className={duplicate ? 'mb-3 text-sm text-warn' : undefined}>{duplicate && `${duplicate} is already on the list`}</p>
 
         {people.length > 0 && (
           <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">

@@ -27,7 +27,7 @@ export default function SharePage() {
   }, [])
 
   if (error) {
-    return <MessagePage title="Invalid or expired link">Ask whoever shared it to send the link again</MessagePage>
+    return <MessagePage title="This link is incomplete">It may have been cut off. Ask whoever shared it to send it again</MessagePage>
   }
 
   if (!session) return null

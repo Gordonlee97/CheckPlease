@@ -119,7 +119,7 @@ export function SummaryView({ session, shares, readOnly = false, onDone, ref, on
   return (
     <>
       <div className="pb-8">
-        <PageTitle title={session.label ?? 'Unknown restaurant'}>
+        <PageTitle title={session.label ?? 'Your split'}>
           {new Date(session.createdAt).toLocaleDateString()} · {session.people.length} people
         </PageTitle>
 

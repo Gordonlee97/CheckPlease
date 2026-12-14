@@ -7,7 +7,7 @@ export interface ScanFailure {
   error: string
 }
 
-// Shown under "Could not read receipt" on the Scan step, so it has to be
+// Shown in the error box on the Scan step, so it has to be
 // something a diner can act on — not an HTTP code.
 const UNAVAILABLE = 'Receipt scanning is unavailable right now. Try again later, or enter the items manually.'
 const BUSY = 'Receipt scanning is busy. Wait a moment and try again, or enter the items manually.'
@@ -35,5 +35,5 @@ export function describeScanFailure(err: unknown): ScanFailure {
     // No status means the request never got a response: a dropped connection or a timeout
     if (err.status === undefined) return { status: 503, error: BUSY }
   }
-  return { status: 500, error: 'Internal server error' }
+  return { status: 500, error: 'Something went wrong on our end. Try again, or enter the items manually.' }
 }

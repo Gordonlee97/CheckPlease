@@ -58,7 +58,7 @@ describe('Scan: manual entry', () => {
     expect(findButton('Enter items manually')).toBeUndefined()
 
     await act(async () => { rejectFetch(new Error('Scan failed')) })
-    expect(container.textContent).toContain('Could not read receipt')
+    expect(container.textContent).toContain('Can’t reach the scanner')
     act(() => findButton('Enter items manually')!.click())
     expect(onManualEntry).toHaveBeenCalledTimes(1)
   })

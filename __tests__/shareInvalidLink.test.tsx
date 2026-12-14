@@ -12,7 +12,7 @@ it('offers a way home from a link that cannot be read', async () => {
   const root = createRoot(container)
   await act(async () => root.render(<SharePage />))
 
-  expect(container.textContent).toContain('Invalid or expired link')
+  expect(container.textContent).toContain('This link is incomplete')
   expect(container.querySelector('a[href="/"]')).not.toBeNull()
 
   act(() => root.unmount())

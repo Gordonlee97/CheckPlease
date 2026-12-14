@@ -25,7 +25,7 @@ export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, on
   const [selectedFile, setSelectedFile] = useState<File | null>(initialFile ?? null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [status, setStatus] = useState<'idle' | 'scanning' | 'error'>('idle')
-  const [errorMsg, setErrorMsg] = useState('')
+  const [failure, setFailure] = useState({ title: '', message: '' })
 
   // Hold the scan result until the animation has finished its full sweep
   const [pendingResult, setPendingResult] = useState<ScanResult | null>(null)
@@ -70,9 +70,10 @@ export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, on
     const run = ++scanRunRef.current
     setScanRun(run)
     setStatus('scanning')
-    setErrorMsg('')
     setPendingResult(null)
     setAnimDone(false)
+    // What to say if the step about to run fails; thrown messages are too technical to show
+    let problem = { title: 'Could not read receipt', message: 'Try another photo, or enter the items manually.' }
     try {
       const dataUrl = await resizeImage(file)
       const base64 = dataUrlToBase64(dataUrl)
@@ -80,18 +81,24 @@ export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, on
       const form = new FormData()
       form.append('image', base64)
 
+      problem = { title: 'Can’t reach the scanner', message: 'Check your connection and try again, or enter the items manually.' }
       const res = await fetch(process.env.NEXT_PUBLIC_SCAN_API_URL || '/api/scan', { method: 'POST', body: form })
+      problem = { title: 'Scanning didn’t work', message: 'Try again, or enter the items manually.' }
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        throw new Error(body.error ?? 'Scan failed')
+        // Only 422 means the photo itself is the trouble
+        problem = res.status === 422
+          ? { title: 'Could not read receipt', message: 'Try a sharper, well-lit photo of the whole receipt, or enter the items manually.' }
+          : { ...problem, message: body.error ?? problem.message }
+        throw new Error(problem.message)
       }
       const result: ScanResult = await res.json()
       if (run !== scanRunRef.current) return
       setPendingResult(result)
-    } catch (err) {
+    } catch {
       if (run !== scanRunRef.current) return
       setStatus('error')
-      setErrorMsg(err instanceof Error ? err.message : 'Something went wrong')
+      setFailure(problem)
     }
   }
 
@@ -205,8 +212,8 @@ export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, on
           <div role="alert" className="flex gap-3 rounded-2xl border border-danger bg-surface p-4">
             <TriangleAlert aria-hidden="true" className="mt-0.5 size-[18px] shrink-0 text-danger" strokeWidth={1.5} />
             <div>
-              <p className="font-medium">Could not read receipt</p>
-              <p className="mt-1 text-sm text-text-secondary">{errorMsg}</p>
+              <p className="font-medium">{failure.title}</p>
+              <p className="mt-1 text-sm text-text-secondary">{failure.message}</p>
             </div>
           </div>
           {retakeButtons}

@@ -51,7 +51,7 @@ it('shows the new split when only the link hash changes', async () => {
 it('recovers from an invalid link once a valid one is opened', async () => {
   window.history.replaceState({}, '', '/share#not-a-session')
   await act(async () => root.render(<SharePage />))
-  expect(container.textContent).toContain('Invalid or expired link')
+  expect(container.textContent).toContain('This link is incomplete')
 
   await act(async () => {
     window.location.hash = encodeSession(session('Noodle Bar'))
