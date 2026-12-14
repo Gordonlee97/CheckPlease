@@ -391,7 +391,8 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
           <div key={name} className="flex min-h-16 items-center gap-3 pr-2 pl-4">
             <label htmlFor={`${uid}-${name}`} className="flex grow items-center self-stretch">{name}</label>
             {/* Tinted rather than boxed: enough to show it can be typed in */}
-            <div className="flex h-11 items-center rounded-md border border-transparent bg-raised px-2 font-medium focus-within:border-gold">
+            {/* A label, so a tap anywhere on the box reaches the field */}
+            <label className="flex h-11 items-center rounded-md border border-transparent bg-raised px-2 font-medium focus-within:border-gold">
               <span aria-hidden="true">{symbol}</span>
               <input
                 id={`${uid}-${name}`}
@@ -409,7 +410,7 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
                 onKeyDown={e => { if (e.key === 'Enter') onEnter(e.currentTarget) }}
                 data-review-input
               />
-            </div>
+            </label>
           </div>
         ))}
         <div className="flex min-h-16 items-center justify-between gap-3 pr-2 pl-4">
