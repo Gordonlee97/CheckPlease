@@ -42,11 +42,11 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
     card.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  // What Clear removed, offered back until the next change
-  const [cleared, setCleared] = useState<Item[] | null>(null)
+  // What Clear or Split equally overwrote, offered back until the next change
+  const [undo, setUndo] = useState<Item[] | null>(null)
 
   function toggleAssign(itemId: string, personId: string) {
-    setCleared(null)
+    setUndo(null)
     setItems(prev => prev.map(item => {
       if (item.id !== itemId) return item
       const assigned = item.assignedTo.includes(personId)
@@ -57,7 +57,7 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
   }
 
   function assignAll(itemId: string) {
-    setCleared(null)
+    setUndo(null)
     setItems(prev => prev.map(item => {
       if (item.id !== itemId) return item
       const allAssigned = allIds.every(id => item.assignedTo.includes(id))
@@ -66,17 +66,19 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
   }
 
   function splitEqually() {
-    setCleared(null)
+    if (isSplitEqually) return
+    // With nothing assigned there's nothing new to lose, so keep what Clear held
+    setUndo(items.some(i => i.assignedTo.length > 0) ? items : undo)
     setItems(prev => prev.map(item => ({ ...item, assignedTo: allIds })))
   }
 
-  function undoClear() {
-    if (cleared) setItems(cleared)
-    setCleared(null)
+  function applyUndo() {
+    if (undo) setItems(undo)
+    setUndo(null)
   }
 
   function clearAll() {
-    setCleared(items)
+    setUndo(items)
     setItems(prev => prev.map(item => ({ ...item, assignedTo: [] })))
     const firstId = items[0]?.id
     if (firstId) {
@@ -154,8 +156,8 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
           <Users aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
           Split equally
         </Toggle>
-        <Button variant="quiet" size="sm" onClick={cleared ? undoClear : clearAll} disabled={!cleared && assignedCount === 0}>
-          {cleared ? 'Undo' : 'Clear'}
+        <Button variant="quiet" size="sm" onClick={undo ? applyUndo : clearAll} disabled={!undo && assignedCount === 0}>
+          {undo ? 'Undo' : 'Clear'}
         </Button>
       </div>
 
