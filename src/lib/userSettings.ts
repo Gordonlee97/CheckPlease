@@ -27,8 +27,11 @@ export function getMyVenmoHandle(): string | undefined {
 // Trim first: with a leading space (pasted, or autocomplete) the "@" isn't at
 // the start yet, so stripping it before trimming left " @alice" as "@alice".
 export function cleanVenmoHandle(raw: string): string {
-  return raw.trim().replace(/^@/, '')
+  return raw.trim().replace(/^@/, '').trim()
 }
+
+// What a Venmo username can be. It goes into share links and payment links.
+export const VENMO_HANDLE = /^[A-Za-z0-9_-]{1,50}$/
 
 export function setMyVenmoHandle(handle: string): void {
   saveSettings({ ...getSettings(), venmoHandle: cleanVenmoHandle(handle) || undefined })

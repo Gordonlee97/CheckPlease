@@ -7,7 +7,7 @@ import { AtSign, Check, ChevronRight, Plus } from 'lucide-react'
 import { listSessions } from '@/lib/storage'
 import { useSavedGroups } from '@/lib/savedGroups'
 import { useDraft } from '@/lib/draft'
-import { useMyVenmoHandle, setMyVenmoHandle } from '@/lib/userSettings'
+import { useMyVenmoHandle, setMyVenmoHandle, cleanVenmoHandle, VENMO_HANDLE } from '@/lib/userSettings'
 import type { Session } from '@/lib/types'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -37,14 +37,21 @@ function VenmoSetting() {
   const handle = useMyVenmoHandle() ?? ''
   const [open, setOpen] = useState(false)
   const [value, setValue] = useState('')
+  const [invalid, setInvalid] = useState(false)
 
   function toggle(next: boolean) {
-    if (next) setValue(handle ? `@${handle}` : '')
+    if (next) {
+      setValue(handle ? `@${handle}` : '')
+      setInvalid(false)
+    }
     setOpen(next)
   }
 
   function save(event: FormEvent) {
     event.preventDefault()
+    const cleaned = cleanVenmoHandle(value)
+    // Empty is allowed: it removes the handle
+    if (cleaned && !VENMO_HANDLE.test(cleaned)) return setInvalid(true)
     setMyVenmoHandle(value)
     setOpen(false)
   }
@@ -62,7 +69,7 @@ function VenmoSetting() {
         <span className="truncate">{handle || 'Add your Venmo'}</span>
       </>}
       title="Your Venmo"
-      description="Added to the end of copied totals, so friends know where to pay you"
+      description="Goes in the links and totals you share, so friends can pay you"
       initialFocus="#my-venmo"
     >
       <form onSubmit={save} className="mt-4">
@@ -74,8 +81,15 @@ function VenmoSetting() {
           spellCheck={false}
           placeholder="@yourhandle"
           value={value}
-          onChange={e => setValue(e.target.value)}
+          onChange={e => { setValue(e.target.value); setInvalid(false) }}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? 'my-venmo-error' : undefined}
         />
+        {invalid && (
+          <p id="my-venmo-error" role="alert" className="mt-2 text-sm text-danger">
+            Use your Venmo username: letters, numbers, - and _ only
+          </p>
+        )}
         <div className="mt-6 grid grid-cols-2 gap-3">
           <DrawerClose className={buttonClass('secondary')}>Cancel</DrawerClose>
           <Button type="submit">Save</Button>
