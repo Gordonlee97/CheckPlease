@@ -3,7 +3,7 @@
 import { Suspense, useState, useEffect, useRef } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { v4 as uuidv4 } from 'uuid'
-import { Plus, Trash2 } from 'lucide-react'
+import { ChevronLeft, Plus, Trash2 } from 'lucide-react'
 import { getSavedGroup, saveGroup, deleteGroup, type GroupPerson } from '@/lib/savedGroups'
 import { nextPersonColor } from '@/lib/personColors'
 import { cleanVenmoHandle } from '@/lib/userSettings'
@@ -16,6 +16,11 @@ import { PersonRow } from '@/components/PersonRow'
 
 interface EditablePerson extends GroupPerson {
   key: string
+}
+
+// What Save would write, as one string, to tell whether anything has changed
+function snapshot(name: string, people: GroupPerson[]): string {
+  return JSON.stringify([name.trim(), people.map(p => [p.name, p.color, p.venmoHandle ?? ''])])
 }
 
 function GroupEditorContent() {
@@ -31,6 +36,7 @@ function GroupEditorContent() {
   const [duplicate, setDuplicate] = useState('')
   const nameInputRef = useRef<HTMLInputElement>(null)
   const [exiting, setExiting] = useState(false)
+  const [loaded, setLoaded] = useState(() => snapshot('', []))
 
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect --
@@ -41,10 +47,13 @@ function GroupEditorContent() {
       if (group) {
         setGroupName(group.name)
         setPeople(group.people.map(p => ({ ...p, key: uuidv4() })))
+        setLoaded(snapshot(group.name, group.people))
       }
     }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [id, isNew])
+
+  const taken = (name: string) => people.some(p => p.name.toLowerCase() === name.toLowerCase())
 
   function addPerson() {
     const trimmed = newName.trim()
@@ -81,7 +90,7 @@ function GroupEditorContent() {
     if (!trimmedName || people.length < 1) return
     // A name typed but not yet added is still meant to be in the group
     const pending = newName.trim()
-    const toSave = pending && !people.some(p => p.name.toLowerCase() === pending.toLowerCase())
+    const toSave = pending && !taken(pending)
       ? [...people, { key: uuidv4(), name: pending, color: nextPersonColor(people.map(p => p.color)) }]
       : people
     saveGroup({
@@ -98,13 +107,27 @@ function GroupEditorContent() {
   }
 
   const canSave = groupName.trim().length > 0 && people.length >= 1
+  // A typed name Save would skip as a duplicate isn't a change
+  const dirty = (newName.trim() !== '' && !taken(newName.trim())) || snapshot(groupName, people) !== loaded
 
   return (
     // The exit slides right; main clips it so a phone can't widen the page to fit
     <main className="mx-auto flex min-h-dvh max-w-md flex-col overflow-x-clip">
       <div className={`flex-1 px-5 pt-3 pb-8 ${exiting ? 'animate-page-exit' : 'animate-page-enter'}`}>
         <div className="mb-3 flex min-h-11 items-center justify-between">
-          <BackButton onClick={exit} />
+          {dirty ? (
+            <ConfirmDialog
+              trigger={<><ChevronLeft aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />Back</>}
+              triggerClassName={buttonClass('quiet', 'sm', '-ml-3')}
+              title="Discard changes?"
+              description="Your edits to this group haven’t been saved."
+              confirmLabel="Discard"
+              cancelLabel="Keep editing"
+              onConfirm={exit}
+            />
+          ) : (
+            <BackButton onClick={exit} />
+          )}
           {!isNew && (
             <ConfirmDialog
               trigger={<><Trash2 aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />Delete group</>}

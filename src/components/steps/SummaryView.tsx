@@ -12,13 +12,16 @@ import { Leader, Receipt } from '@/components/ui/Receipt'
 import { ActionBar, PageTitle, Toast } from '@/components/ui/Screen'
 import { ShareButtons } from '@/components/ShareButtons'
 import { formatMoney, DEFAULT_CURRENCY, normalizeCurrency } from '@/lib/money'
-import { buildShareUrl } from '@/lib/share'
+import { buildShareUrl, payeeOf } from '@/lib/share'
+import { getMyVenmoHandle } from '@/lib/userSettings'
 import { buildQrImage, type QrImage } from '@/lib/qr'
 
 interface Props {
   session: Session
   shares: PersonShare[]
   readOnly?: boolean
+  // Opened from someone else's link: offer to pay them, never to request money
+  received?: boolean
   onDone?: () => void
   ref?: Ref<{ submit: () => void }>
   onReadyChange?: (ready: boolean) => void
@@ -49,19 +52,26 @@ interface ShareRowProps {
   share: PersonShare
   index: number
   session: Session
+  received: boolean
 }
 
-function ShareRow({ share, index, session }: ShareRowProps) {
+function ShareRow({ share, index, session, received }: ShareRowProps) {
   const animatedTotal = useCountUp(share.total, index * 60)
   const person = session.people.find(p => p.id === share.personId)
   const venmoHandle = person?.venmoHandle
   const note = encodeURIComponent(session.label ?? 'Dinner')
 
+  // On a received split the reader pays the organizer, whose own row has nothing to pay
+  const payTo = received ? session.payTo : undefined
+  const offerVenmo = !received || (!!payTo && share.total > 0 && payTo.toLowerCase() !== venmoHandle?.toLowerCase())
+  const recipient = received ? payTo : venmoHandle
+  // Says who is being paid when the split lists them
+  const payee = session.people.find(p => p.venmoHandle && p.venmoHandle.toLowerCase() === payTo?.toLowerCase())
+
   // Encoded: a handle arriving from a share link is untrusted, and an
   // unescaped & or # there would splice extra parameters into the deep link.
-  const venmoUrl = venmoHandle
-    ? `venmo://paycharge?txn=charge&recipients=${encodeURIComponent(venmoHandle)}&amount=${share.total.toFixed(2)}&note=${note}`
-    : `venmo://paycharge?txn=charge&amount=${share.total.toFixed(2)}&note=${note}`
+  const to = recipient ? `&recipients=${encodeURIComponent(recipient)}` : ''
+  const venmoUrl = `venmo://paycharge?txn=${received ? 'pay' : 'charge'}${to}&amount=${share.total.toFixed(2)}&note=${note}`
 
   return (
     <li className="py-4">
@@ -84,21 +94,21 @@ function ShareRow({ share, index, session }: ShareRowProps) {
         {session.tip > 0 && ` · Tip ${formatMoney(share.tipShare, session.currency)}`}
       </p>
       {/* Venmo is USD-only; the deep link would be misleading otherwise */}
-      {(normalizeCurrency(session.currency) ?? DEFAULT_CURRENCY) === DEFAULT_CURRENCY && (
+      {offerVenmo && (normalizeCurrency(session.currency) ?? DEFAULT_CURRENCY) === DEFAULT_CURRENCY && (
         <button
           type="button"
           onClick={() => window.open(venmoUrl, '_system')}
-          className="mt-3 min-h-11 w-full rounded-[10px] border border-ink-soft text-sm font-medium transition-colors hover:bg-ink/5 active:bg-ink/10"
+          className="mt-3 min-h-11 w-full rounded-[10px] border border-ink-soft px-3 text-sm font-medium wrap-break-word transition-colors hover:bg-ink/5 active:bg-ink/10"
         >
-          Request on Venmo
+          {!payTo ? 'Request on Venmo' : payee ? `Pay ${payee.name} (@${payTo}) on Venmo` : `Pay @${payTo} on Venmo`}
         </button>
       )}
     </li>
   )
 }
 
-export function SummaryView({ session, shares, readOnly = false, onDone, ref, onReadyChange }: Props) {
-  const { toast, toastId, sharing, shareLink, copyText } = useShareActions(session, shares)
+export function SummaryView({ session, shares, readOnly = false, received = false, onDone, ref, onReadyChange }: Props) {
+  const { toast, toastId, sharing, shareLink, copyText } = useShareActions(session, shares, received)
   const [qr, setQr] = useState<{ image: QrImage | null } | null>(null)
   const [qrOpen, setQrOpen] = useState(false)
 
@@ -107,7 +117,8 @@ export function SummaryView({ session, shares, readOnly = false, onDone, ref, on
     // The last code stays up through the closing slide and is rebuilt on reopening
     if (!open) return
     setQr(null)
-    setQr({ image: await buildQrImage(buildShareUrl(session)) })
+    const payTo = payeeOf(session, received, getMyVenmoHandle())
+    setQr({ image: await buildQrImage(buildShareUrl({ ...session, payTo })) })
   }
   // No deps: rebuilt each render so submit() always sees the current onDone
   useImperativeHandle(ref, () => ({ submit: () => onDone?.() }))
@@ -126,7 +137,7 @@ export function SummaryView({ session, shares, readOnly = false, onDone, ref, on
         <Receipt className="animate-print">
           <ul className="-my-4 divide-y divide-dashed divide-ink/30">
             {shares.map((share, idx) => (
-              <ShareRow key={share.personId} share={share} index={idx} session={session} />
+              <ShareRow key={share.personId} share={share} index={idx} session={session} received={received} />
             ))}
           </ul>
           <div className="mt-4 border-t-2 border-ink pt-4">

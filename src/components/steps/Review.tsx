@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useImperativeHandle, useEffect, useRef, useId, type Ref, type FocusEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { v4 as uuidv4 } from 'uuid'
 import { ArrowUp, Plus, TriangleAlert } from 'lucide-react'
 import type { Item } from '@/lib/types'
@@ -107,6 +108,8 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
   const addButtonRef = useRef<HTMLButtonElement>(null)
   const [deleted, setDeleted] = useState<ItemInput | null>(null)
   const deletedRef = useRef(false)
+  // The last item deleted and where it sat, offered back until another is opened
+  const [removed, setRemoved] = useState<{ item: ItemInput; index: number } | null>(null)
   const [currency, setCurrency] = useState(normalizeCurrency(initCurrency) ?? DEFAULT_CURRENCY)
 
   // Total is always derived — no editable state, so tip/tax/items can never diverge from total
@@ -146,6 +149,7 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
   function openItem(id: string, isNew = false) {
     deletedRef.current = false
     setDeleted(null)
+    setRemoved(null)
     setEditingId(id)
     setIsNewItem(isNew)
     setSheetOpen(true)
@@ -158,10 +162,25 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
   }
 
   function deleteItem(id: string) {
+    const index = items.findIndex(i => i.id === id)
+    const item = items[index]
     deletedRef.current = true
-    setDeleted(items.find(i => i.id === id) ?? null)
+    setDeleted(item ?? null)
     setSheetOpen(false)
-    removeWithExit(itemRowRefs.current[id], () => removeItem(id))
+    removeWithExit(itemRowRefs.current[id], () => {
+      removeItem(id)
+      if (item && !isEmptyRow(item)) setRemoved({ item, index })
+    })
+  }
+
+  function undoDelete() {
+    if (!removed) return
+    // Rendered at once, so focus can follow the row back as the Undo button goes
+    flushSync(() => {
+      setItems(prev => [...prev.slice(0, removed.index), removed.item, ...prev.slice(removed.index)])
+      setRemoved(null)
+    })
+    rowButtonRefs.current[removed.item.id]?.focus()
   }
 
   function focusNextReviewInput(currentEl: HTMLElement) {
@@ -279,6 +298,15 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
           ))}
         </ul>
       )}
+
+      <div role="status">
+        {removed && (
+          <div className="mt-2 flex animate-rise items-center justify-between gap-3 pl-4">
+            <p className="min-w-0 truncate text-sm text-text-secondary">Deleted {removed.item.name.trim() || 'item'}</p>
+            <Button variant="quiet" size="sm" className="text-gold!" onClick={undoDelete}>Undo</Button>
+          </div>
+        )}
+      </div>
 
       <Button ref={addButtonRef} variant="secondary" fullWidth className="mt-3" onClick={addItem}>
         <Plus aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />

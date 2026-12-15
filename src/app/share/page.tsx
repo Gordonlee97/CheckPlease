@@ -36,7 +36,7 @@ export default function SharePage() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-6">
-      <SummaryView session={session} shares={shares} readOnly />
+      <SummaryView session={session} shares={shares} readOnly received />
     </main>
   )
 }

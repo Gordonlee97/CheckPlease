@@ -1,10 +1,11 @@
 'use client'
 
-import { useRef, useState, useEffect, useImperativeHandle, type Ref } from 'react'
+import { useRef, useState, useEffect, useImperativeHandle, type Ref, type RefObject } from 'react'
 import { Camera, Image as ImageIcon, Keyboard, TriangleAlert } from 'lucide-react'
 import type { ScanResult } from '@/lib/types'
 import { resizeImage, dataUrlToBase64 } from '@/lib/imageUtils'
-import { Button } from '@/components/ui/Button'
+import { Button, buttonClass } from '@/components/ui/Button'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { PageTitle } from '@/components/ui/Screen'
 
 interface Props {
@@ -14,9 +15,11 @@ interface Props {
   onManualEntry?: () => void
   ref?: Ref<{ submit: () => void }>
   onReadyChange?: (ready: boolean) => void
+  // Items already on the split: a new scan would replace them, so it asks first
+  itemCount?: number
 }
 
-export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, onReadyChange }: Props) {
+export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, onReadyChange, itemCount = 0 }: Props) {
   const cameraRef = useRef<HTMLInputElement>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
   const onDoneRef = useRef(onDone)
@@ -107,17 +110,34 @@ export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, on
     submit: () => { if (selectedFile && (status === 'idle' || status === 'error')) handleScan(selectedFile) },
   }))
 
+  // A button that opens a file input, asking first when items would be replaced
+  const pickButton = (input: RefObject<HTMLInputElement | null>, className: string, content: React.ReactNode) =>
+    // Mid-scan the running one already replaces them, so asking again would be a false promise
+    itemCount > 0 && status !== 'scanning' ? (
+      <ConfirmDialog
+        trigger={content}
+        triggerClassName={className}
+        title="Replace your items?"
+        description={`A new scan replaces the ${itemCount} ${itemCount === 1 ? 'item' : 'items'} you have, and who had what.`}
+        confirmLabel="Replace"
+        cancelLabel="Keep items"
+        onConfirm={() => input.current?.click()}
+      />
+    ) : (
+      <button type="button" className={className} onClick={() => input.current?.click()}>{content}</button>
+    )
+
   // Picking a new photo from here replaces any scan still running
   const retakeButtons = (
     <div className="grid grid-cols-2 gap-2">
-      <Button variant="secondary" onClick={() => cameraRef.current?.click()}>
+      {pickButton(cameraRef, buttonClass('secondary'), <>
         <Camera aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
         Retake
-      </Button>
-      <Button variant="secondary" onClick={() => galleryRef.current?.click()}>
+      </>)}
+      {pickButton(galleryRef, buttonClass('secondary'), <>
         <ImageIcon aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
         Gallery
-      </Button>
+      </>)}
     </div>
   )
 
@@ -142,20 +162,16 @@ export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, on
       {/* No file selected yet */}
       {status === 'idle' && !selectedFile && (
         <div className="flex flex-col gap-3">
-          <button
-            type="button"
-            onClick={() => cameraRef.current?.click()}
-            className="group flex w-full flex-col items-center gap-4 rounded-2xl border border-dashed border-control bg-surface py-16 transition-colors hover:border-gold hover:bg-raised active:bg-raised"
-          >
+          {pickButton(cameraRef, 'group flex w-full flex-col items-center gap-4 rounded-2xl border border-dashed border-control bg-surface py-16 transition-colors hover:border-gold hover:bg-raised active:bg-raised', <>
             <span className="grid size-16 place-items-center rounded-full bg-gold text-ink transition-transform group-active:scale-95">
               <Camera aria-hidden="true" className="size-7" strokeWidth={1.5} />
             </span>
             <span className="font-medium">Take a photo</span>
-          </button>
-          <Button variant="secondary" fullWidth onClick={() => galleryRef.current?.click()}>
+          </>)}
+          {pickButton(galleryRef, buttonClass('secondary', undefined, 'w-full'), <>
             <ImageIcon aria-hidden="true" className="size-[18px]" strokeWidth={1.5} />
             Choose from gallery
-          </Button>
+          </>)}
           {manualEntryButton}
         </div>
       )}

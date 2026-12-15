@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { Session } from './types'
 import type { PersonShare } from './splitting'
 import { formatMoney } from './money'
+import { VENMO_HANDLE } from './userSettings'
 
 // A share link is untrusted input: anyone can hand-write the URL hash. Without
 // this, a payload that merely looks like JSON reaches computeSplit and throws
@@ -34,6 +35,9 @@ const SessionSchema = z.object({
   tax: z.number(),
   tip: z.number(),
   total: z.number(),
+  // Goes into a payment deep link, so only a plain handle. A bad one is dropped
+  // rather than failing the whole link.
+  payTo: z.string().regex(VENMO_HANDLE).optional().catch(undefined),
 })
 
 export function encodeSession(session: Session): string {
@@ -53,10 +57,18 @@ export function decodeSession(encoded: string): Session | null {
 }
 
 export function buildShareUrl(session: Session): string {
-  const encoded = encodeSession(session)
+  // A handle saved before it was validated stays out of the link altogether
+  const payTo = session.payTo && VENMO_HANDLE.test(session.payTo) ? session.payTo : undefined
+  const encoded = encodeSession({ ...session, payTo })
   // A configured base may end in "/"; joining it as is gave "//share"
   const base = (process.env.NEXT_PUBLIC_SHARE_BASE_URL || window.location.origin).replace(/\/+$/, '')
   return `${base}/share#${encoded}`
+}
+
+// Who a link or copied text says to pay. The organizer puts in their own handle;
+// someone passing on a split they received keeps what it came with.
+export function payeeOf(session: Session, received: boolean, myHandle: string | undefined): string | undefined {
+  return received ? session.payTo : myHandle
 }
 
 export function buildPlainText(session: Session, shares: PersonShare[], myVenmoHandle?: string): string {

@@ -3,11 +3,12 @@
 import { useState, useRef, useEffect } from 'react'
 import type { Session } from '@/lib/types'
 import type { PersonShare } from '@/lib/splitting'
-import { buildShareUrl, buildPlainText } from '@/lib/share'
+import { buildShareUrl, buildPlainText, payeeOf } from '@/lib/share'
 import { getMyVenmoHandle } from '@/lib/userSettings'
 
 // Share-link / copy-text actions plus the toast they report through.
-export function useShareActions(session: Session, shares: PersonShare[]) {
+// `received` is true on a split that arrived by link, which isn't the user's to be paid for.
+export function useShareActions(session: Session, shares: PersonShare[], received = false) {
   const [toast, setToast] = useState<string | null>(null)
   const [toastId, setToastId] = useState(0)
   const [sharing, setSharing] = useState(false)
@@ -28,7 +29,7 @@ export function useShareActions(session: Session, shares: PersonShare[]) {
     if (sharing) return
     setSharing(true)
     try {
-      const url = buildShareUrl(session)
+      const url = buildShareUrl({ ...session, payTo: payeeOf(session, received, getMyVenmoHandle()) })
       if (navigator.share) {
         try {
           await navigator.share({ title: 'CheckPlease split', url })
@@ -51,7 +52,7 @@ export function useShareActions(session: Session, shares: PersonShare[]) {
     if (sharing) return
     setSharing(true)
     try {
-      const text = buildPlainText(session, shares, getMyVenmoHandle())
+      const text = buildPlainText(session, shares, payeeOf(session, received, getMyVenmoHandle()))
       try { await navigator.clipboard.writeText(text); showToast('Copied to clipboard') }
       catch { showToast('Could not copy text') }
     } finally {
