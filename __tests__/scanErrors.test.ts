@@ -48,7 +48,7 @@ describe('describeScanFailure', () => {
   })
 
   it('falls back to a generic 500 for anything else', () => {
-    expect(describeScanFailure(new TypeError('boom'))).toEqual({ status: 500, error: 'Internal server error' })
+    expect(describeScanFailure(new TypeError('boom'))).toEqual({ status: 500, error: 'Something went wrong on our end. Try again, or enter the items manually.' })
   })
 
   // Connection drops and timeouts are APIErrors with no status code

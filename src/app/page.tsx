@@ -64,9 +64,10 @@ function VenmoSetting() {
       trigger={<>
         {handle
           ? <AtSign aria-hidden="true" className="size-4 shrink-0 text-text-muted" strokeWidth={1.5} />
-          : <Plus aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.5} />}
+          : <Plus aria-hidden="true" className="size-4 shrink-0 max-[379px]:hidden" strokeWidth={1.5} />}
         {handle && <span className="sr-only">Your Venmo: </span>}
-        <span className="truncate">{handle || 'Add your Venmo'}</span>
+        {/* On the narrowest phones "your" and the plus go, so the label isn't cut off */}
+        <span className="truncate">{handle || <>Add <span className="max-[379px]:hidden">your </span>Venmo</>}</span>
       </>}
       title="Your Venmo"
       description="Goes in the links and totals you share, so friends can pay you"

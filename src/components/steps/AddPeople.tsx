@@ -27,6 +27,8 @@ interface Props {
 export function AddPeople({ initialPeople, onDone, onEdit, ref, onReadyChange }: Props) {
   const [people, setPeople] = useState<Person[]>(initialPeople ?? [])
   const [name, setName] = useState('')
+  // The name already listed that was just typed again
+  const [duplicate, setDuplicate] = useState('')
   const savedNames = useSavedNames()
   const [savingGroup, setSavingGroup] = useState(false)
   const [groupName, setGroupName] = useState('')
@@ -78,10 +80,12 @@ export function AddPeople({ initialPeople, onDone, onEdit, ref, onReadyChange }:
   function addPerson(personName?: string) {
     const trimmed = (personName ?? name).trim()
     if (!trimmed) return
-    if (people.some(p => p.name.toLowerCase() === trimmed.toLowerCase())) return
+    const existing = people.find(p => p.name.toLowerCase() === trimmed.toLowerCase())
+    if (existing) return setDuplicate(existing.name)
     const color = nextPersonColor(people.map(p => p.color))
     setPeople(p => [...p, { id: uuidv4(), name: trimmed, color }])
     setName('')
+    setDuplicate('')
     setShowGroupPicker(false)
     // Tapping Add or a suggestion takes focus, which closes a phone's keyboard
     nameInputRef.current?.focus()
@@ -89,6 +93,7 @@ export function AddPeople({ initialPeople, onDone, onEdit, ref, onReadyChange }:
 
   function removePerson(id: string) {
     setPeople(p => p.filter(person => person.id !== id))
+    setDuplicate('')
   }
 
   function updateVenmo(id: string, raw: string) {
@@ -141,7 +146,7 @@ export function AddPeople({ initialPeople, onDone, onEdit, ref, onReadyChange }:
           placeholder="Name"
           aria-label="Name of someone at the table"
           value={name}
-          onChange={e => setName(e.target.value)}
+          onChange={e => { setName(e.target.value); setDuplicate('') }}
           onKeyDown={handleKey}
           autoFocus
         />
@@ -153,6 +158,8 @@ export function AddPeople({ initialPeople, onDone, onEdit, ref, onReadyChange }:
 
       {/* Held open so the list below doesn't jump while typing */}
       <div className="mb-2 flex min-h-14 flex-wrap content-center gap-2 py-1">
+        {/* Always present so the message is read out when it lands */}
+        <p role="status" className="self-center text-sm text-warn empty:absolute">{duplicate && `${duplicate} is already on the list`}</p>
         {suggestions.map(s => (
           <div key={s.name} className="flex animate-rise items-center rounded-full border border-control bg-surface">
             {/* A real button, not a click-handled div: keyboard and switch

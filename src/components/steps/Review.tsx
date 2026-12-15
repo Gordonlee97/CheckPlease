@@ -238,10 +238,12 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
   // A row nothing was typed into isn't listed, so abandoning "Add item" leaves no trace
   const listed = items.filter(i => !isEmptyRow(i))
   const editing = items.find(i => i.id === editingId) ?? deleted
+  // Empty, or only the start of "-5" or ".50", isn't a mistake yet
+  const badPrice = !!editing && !hasPrice(editing) && !/^-?\.?$/.test(editing.priceStr.trim())
 
   return (
     <div>
-      <PageTitle title="Review items">Tap an item to fix it</PageTitle>
+      <PageTitle title="Review items">{listed.length ? 'Tap an item to fix it' : 'Add what was on the bill'}</PageTitle>
 
       {hasLowConfidence && (
         <p role="status" className="mb-4 flex gap-3 rounded-2xl border border-warn bg-surface p-4 text-sm">
@@ -352,7 +354,8 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
               value={editing.priceStr}
               aria-label={editing.name.trim() ? `Price for ${editing.name.trim()}` : 'Item price'}
               aria-invalid={!isEmptyRow(editing) && !hasPrice(editing)}
-              aria-describedby={isLowConfidence(editing) ? `${uid}-item-check` : undefined}
+              aria-describedby={badPrice ? `${uid}-item-error`
+                : isLowConfidence(editing) ? `${uid}-item-check` : undefined}
               onChange={e => updateItem(editing.id, 'priceStr', e.target.value)}
               onFocus={selectAll}
               onBlur={() => formatItem(editing.id)}
@@ -365,6 +368,9 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
               }}
               data-review-input
             />
+            {badPrice && (
+              <p id={`${uid}-item-error`} className="mt-2 text-xs text-danger">Enter a number, like 12.50</p>
+            )}
             {isLowConfidence(editing) && (
               <p id={`${uid}-item-check`} className="mt-2 text-xs text-warn">Check this price against the receipt</p>
             )}
@@ -428,7 +434,7 @@ export function Review({ items: initialItems, tax: initTax, tip: initTip, receip
                 inputMode="decimal"
                 enterKeyHint={name === 'Tax' ? 'next' : 'done'}
                 placeholder="0.00"
-                className="box-content bg-transparent text-right tabular-nums outline-none"
+                className="box-content bg-transparent text-right tabular-nums outline-none placeholder:text-text-secondary"
                 // A point or comma is about half a digit wide; empty fits the 0.00 hint
                 style={{ width: `${(value || '0.00').length - 0.5 * (value || '0.00').replace(/[^.,]/g, '').length}ch` }}
                 value={value}
