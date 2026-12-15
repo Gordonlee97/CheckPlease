@@ -57,6 +57,7 @@ describe('Venmo handle on the people step', () => {
     typeInto(container.querySelector('input[placeholder="Name"]') as HTMLInputElement, 'Alice')
     act(() => [...container.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Add')!.click())
 
+    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Add Venmo for Alice"]')!.click())
     typeInto(container.querySelector('[aria-label^="Venmo handle for Alice"]') as HTMLInputElement, ' @alice')
     act(() => ref.current!.submit())
 

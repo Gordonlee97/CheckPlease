@@ -9,6 +9,8 @@ import { MessagePage } from '@/components/ui/MessagePage'
 
 export default function SharePage() {
   const [session, setSession] = useState<Session | null>(null)
+  // Ids in a link are short and repeat between links, so each link gets a fresh view
+  const [link, setLink] = useState('')
   const [error, setError] = useState(false)
 
   useEffect(() => {
@@ -17,7 +19,9 @@ export default function SharePage() {
     // hash changes: opening another share link in a tab already on /share
     // changes only the hash, which doesn't remount this page.
     function readHash() {
-      const decoded = decodeSession(window.location.hash.slice(1))
+      const hash = window.location.hash.slice(1)
+      const decoded = decodeSession(hash)
+      setLink(hash)
       setSession(decoded)
       setError(!decoded)
     }
@@ -36,7 +40,7 @@ export default function SharePage() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-6">
-      <SummaryView session={session} shares={shares} readOnly received />
+      <SummaryView key={link} session={session} shares={shares} readOnly received />
     </main>
   )
 }

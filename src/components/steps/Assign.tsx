@@ -32,6 +32,16 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
   const [items, setItems] = useState<Item[]>(initialItems)
   const itemCardRefs = useRef<Record<string, HTMLLIElement | null>>({})
 
+  const totalsRef = useRef<HTMLDivElement>(null)
+
+  // To just below the pinned totals: centred, a tall card's name could end up under them
+  function showItem(itemId: string) {
+    const card = itemCardRefs.current[itemId]
+    if (!card) return
+    card.style.scrollMarginTop = `${(totalsRef.current?.offsetHeight ?? 0) + 8}px`
+    card.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   // What Clear or Split equally overwrote, offered back until the next change
   const [undo, setUndo] = useState<Item[] | null>(null)
 
@@ -72,9 +82,7 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
     setItems(prev => prev.map(item => ({ ...item, assignedTo: [] })))
     const firstId = items[0]?.id
     if (firstId) {
-      setTimeout(() => {
-        itemCardRefs.current[firstId]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      }, 0)
+      setTimeout(() => showItem(firstId), 0)
     }
   }
 
@@ -95,7 +103,7 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
   useImperativeHandle(ref, () => ({
     submit: () => {
       if (unassigned.length === 0) return onDone(items)
-      itemCardRefs.current[unassigned[0].id]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      showItem(unassigned[0].id)
     },
   }))
 
@@ -110,10 +118,16 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
     <div>
       <PageTitle title="Who had what?" />
 
-      {/* Pinned while the list scrolls. One equal column per person, so a changing
-          amount can never push a name onto a new line */}
-      <div role="group" aria-label="Running totals" className="sticky top-0 z-10 -mx-5 mb-3 border-b border-border bg-bg">
-        <div className="grid auto-cols-[minmax(5.5rem,1fr)] grid-flow-col gap-4 overflow-x-auto px-5 py-3">
+      {/* Pinned while the list scrolls. Equal columns that wrap, so everyone is in
+          view and a changing amount can never push a name onto a new line. The
+          height is capped so a very big table can't cover the items */}
+      <div ref={totalsRef} role="group" aria-label="Running totals" className="sticky top-0 z-10 -mx-5 mb-3 border-b border-border bg-bg">
+        {/* Columns fit the bill total, the most anyone can owe, so they never
+            overflow and don't move while items are assigned */}
+        <div
+          className="grid max-h-[40dvh] grid-cols-[repeat(auto-fit,minmax(max(4.5rem,var(--amount)),1fr))] gap-x-3 gap-y-2 overflow-y-auto px-5 py-3"
+          style={{ '--amount': `${formatMoney(total, currency).length}ch` } as CSSProperties}
+        >
           {runningTotals.map(share => (
             <div key={share.personId} data-testid="running-total" data-person={share.name} className="min-w-0">
               <p className="flex items-center gap-1.5 text-xs text-text-secondary">
@@ -122,7 +136,7 @@ export function Assign({ people, items: initialItems, tax, tip, total, currency,
               </p>
               {/* Keyed by their items and how many share each, so a change there replays the bump
                   and a cent of tax or tip rounding doesn't */}
-              <p key={items.filter(i => i.assignedTo.includes(share.personId)).map(i => `${i.id}/${i.assignedTo.length}`).join()} className="animate-bump text-lg font-semibold whitespace-nowrap tabular-nums">{formatMoney(share.total, currency)}</p>
+              <p key={items.filter(i => i.assignedTo.includes(share.personId)).map(i => `${i.id}/${i.assignedTo.length}`).join()} className="animate-bump text-base font-semibold whitespace-nowrap tabular-nums">{formatMoney(share.total, currency)}</p>
             </div>
           ))}
         </div>

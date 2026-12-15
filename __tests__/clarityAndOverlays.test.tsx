@@ -57,8 +57,10 @@ describe('Assign clarity', () => {
   it('keeps each running total in its own column so names never reflow', async () => {
     await render(assign)
     const cell = container.querySelector('[data-testid="running-total"]')!
-    expect(cell.parentElement?.className).toContain('grid-flow-col')
+    // Equal grid columns that wrap, rather than a strip that hides people off-screen
+    expect(cell.parentElement?.className).toContain('grid-cols-[repeat(auto-fit,')
     expect(cell.parentElement?.className).not.toContain('flex-wrap')
+    expect(cell.parentElement?.className).not.toContain('overflow-x-auto')
     expect(cell.querySelector('.truncate')?.textContent).toBe('Alex')
     expect(cell.lastElementChild?.className).toContain('whitespace-nowrap')
   })
