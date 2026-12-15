@@ -11,7 +11,6 @@ import { useMyVenmoHandle, setMyVenmoHandle, cleanVenmoHandle, VENMO_HANDLE } fr
 import type { Session } from '@/lib/types'
 import { Button, buttonClass } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { Receipt } from '@/components/ui/Receipt'
 import { ActionBar } from '@/components/ui/Screen'
 import { Sheet } from '@/components/ui/Sheet'
 import { DiscardDraftPrompt } from '@/components/DiscardDraftPrompt'
@@ -161,18 +160,18 @@ export default function Home() {
         )}
 
         {sessions.length === 0 && (
-          <Receipt className="mb-8">
+          <div className="mb-8 rounded-2xl border border-border bg-surface p-4">
             <h2 className="font-display text-xl">How it works</h2>
-            <ol className="mt-3 divide-y divide-dashed divide-ink/25">
+            <ol className="mt-3 divide-y divide-border">
               {HOW_IT_WORKS.map((step, i) => (
                 <li key={step} className="flex items-baseline gap-3 py-3 text-sm">
-                  <span className="w-4 shrink-0 text-ink-soft tabular-nums">{i + 1}</span>
+                  <span className="w-4 shrink-0 text-text-muted tabular-nums">{i + 1}</span>
                   {step}
                 </li>
               ))}
             </ol>
-            <p className="mt-3 text-xs text-ink-soft">Tax and tip are shared in proportion to what each person ordered</p>
-          </Receipt>
+            <p className="mt-3 text-xs text-text-muted">Tax and tip are shared in proportion to what each person ordered</p>
+          </div>
         )}
 
         {sessions.length > 0 && (

@@ -131,6 +131,8 @@ describe('Venmo buttons', () => {
   const show = async (shared: Session, received: boolean) => {
     const shares = computeSplit(shared.people, shared.items, shared.tax, shared.tip, shared.total)
     await act(async () => root.render(<SummaryView session={shared} shares={shares} readOnly received={received} />))
+    // Request buttons sit inside each person’s row
+    for (const row of container.querySelectorAll<HTMLButtonElement>('button[aria-expanded="false"]')) await act(async () => row.click())
     return [...container.querySelectorAll('button')].filter(b => b.textContent!.includes('Venmo'))
   }
 

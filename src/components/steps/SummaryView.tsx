@@ -2,13 +2,13 @@
 
 import { useState, useEffect, useImperativeHandle, type Ref } from 'react'
 import { DrawerClose } from '@ui-sdk/react/drawer'
-import { QrCode } from 'lucide-react'
+import { Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger } from '@ui-sdk/react/accordion'
+import { ChevronDown, QrCode } from 'lucide-react'
 import type { Session } from '@/lib/types'
-import type { PersonShare } from '@/lib/splitting'
+import type { AssignedItemShare, PersonShare } from '@/lib/splitting'
 import { useShareActions } from '@/hooks/useShareActions'
 import { buttonClass } from '@/components/ui/Button'
 import { Sheet } from '@/components/ui/Sheet'
-import { Leader, Receipt } from '@/components/ui/Receipt'
 import { ActionBar, PageTitle, Toast } from '@/components/ui/Screen'
 import { ShareButtons } from '@/components/ShareButtons'
 import { formatMoney, DEFAULT_CURRENCY, normalizeCurrency } from '@/lib/money'
@@ -48,6 +48,17 @@ function useCountUp(target: number, delay = 0, duration = 500) {
   return val
 }
 
+// Repeats of a dish shared the same way read as one line
+function mergeRepeats(items: AssignedItemShare[]) {
+  const lines = new Map<string, AssignedItemShare & { count: number }>()
+  for (const item of items) {
+    const key = `${item.ways}:${item.name}`
+    const line = lines.get(key)
+    lines.set(key, line ? { ...line, price: line.price + item.price, count: line.count + 1 } : { ...item, count: 1 })
+  }
+  return [...lines.values()]
+}
+
 interface ShareRowProps {
   share: PersonShare
   index: number
@@ -60,6 +71,7 @@ function ShareRow({ share, index, session, received }: ShareRowProps) {
   const person = session.people.find(p => p.id === share.personId)
   const venmoHandle = person?.venmoHandle
   const note = encodeURIComponent(session.label ?? 'Dinner')
+  const money = (amount: number) => formatMoney(amount, session.currency)
 
   // On a received split the reader pays the organizer, whose own row has nothing to pay
   const payTo = received ? session.payTo : undefined
@@ -73,37 +85,74 @@ function ShareRow({ share, index, session, received }: ShareRowProps) {
   const to = recipient ? `&recipients=${encodeURIComponent(recipient)}` : ''
   const venmoUrl = `venmo://paycharge?txn=${received ? 'pay' : 'charge'}${to}&amount=${share.total.toFixed(2)}&note=${note}`
 
+  // Venmo is USD-only; the deep link would be misleading otherwise
+  const venmo = offerVenmo && (normalizeCurrency(session.currency) ?? DEFAULT_CURRENCY) === DEFAULT_CURRENCY && (
+    <button
+      type="button"
+      onClick={() => window.open(venmoUrl, '_system')}
+      className={buttonClass('secondary', 'md', 'mt-3 w-full wrap-break-word')}
+    >
+      {!payTo ? 'Request on Venmo' : payee ? `Pay ${payee.name} (@${payTo}) on Venmo` : `Pay @${payTo} on Venmo`}
+    </button>
+  )
+
+  const lines = mergeRepeats(share.assignedItems)
+  const groups = [
+    { title: `Just ${share.name}`, lines: lines.filter(l => l.ways === 1) },
+    { title: 'Shared', lines: lines.filter(l => l.ways > 1) },
+  ].filter(g => g.lines.length > 0)
+  const count = share.assignedItems.length
+
   return (
-    <li className="py-4">
-      <Leader
-        className="text-lg font-semibold"
-        label={
-          <span className="inline-flex items-baseline gap-2">
-            <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: person?.color ?? 'var(--color-ink-soft)' }} />
-            {share.name}
+    <AccordionItem value={share.personId}>
+      <AccordionHeader className="m-0">
+        <AccordionTrigger className="group flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-raised focus-visible:-outline-offset-2 active:bg-hover">
+          <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: person?.color ?? 'var(--color-control)' }} />
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium break-words">{share.name}</span>
+            <span className="block text-xs text-text-muted">{count === 0 ? 'No items' : count === 1 ? '1 item' : `${count} items`}</span>
           </span>
-        }
-        value={formatMoney(animatedTotal, session.currency)}
-      />
-      <p className="mt-2 text-sm break-words">
-        {share.assignedItems.map(i => i.shared ? `${i.name} (shared)` : i.name).join(' · ')}
-      </p>
-      <p className="mt-1 text-xs text-ink-soft tabular-nums">
-        Items {formatMoney(share.itemSubtotal, session.currency)}
-        {session.tax > 0 && ` · Tax ${formatMoney(share.taxShare, session.currency)}`}
-        {session.tip > 0 && ` · Tip ${formatMoney(share.tipShare, session.currency)}`}
-      </p>
-      {/* Venmo is USD-only; the deep link would be misleading otherwise */}
-      {offerVenmo && (normalizeCurrency(session.currency) ?? DEFAULT_CURRENCY) === DEFAULT_CURRENCY && (
-        <button
-          type="button"
-          onClick={() => window.open(venmoUrl, '_system')}
-          className="mt-3 min-h-11 w-full rounded-[10px] border border-ink-soft px-3 text-sm font-medium wrap-break-word transition-colors hover:bg-ink/5 active:bg-ink/10"
-        >
-          {!payTo ? 'Request on Venmo' : payee ? `Pay ${payee.name} (@${payTo}) on Venmo` : `Pay @${payTo} on Venmo`}
-        </button>
-      )}
-    </li>
+          <span className="shrink-0 text-xl font-semibold tabular-nums">{money(animatedTotal)}</span>
+          <ChevronDown aria-hidden="true" className="size-[18px] shrink-0 text-text-secondary transition-transform group-aria-expanded:rotate-180 motion-reduce:transition-none" strokeWidth={1.5} />
+        </AccordionTrigger>
+      </AccordionHeader>
+      <AccordionPanel className="animate-fade-in px-4 pb-3 text-sm">
+        {groups.map(group => (
+          <div key={group.title} className="mb-2">
+            <p className="text-xs font-medium text-text-secondary">{group.title}</p>
+            <ul>
+              {group.lines.map(line => {
+                const detail = [line.count > 1 && `×${line.count}`, line.ways > 1 && `split ${line.ways} ways`].filter(Boolean).join(' · ')
+                return (
+                  <li key={`${line.ways}:${line.name}`} data-testid="line" className="flex items-baseline justify-between gap-3 py-1.5">
+                    <span className="min-w-0 break-words">
+                      {line.name}
+                      {detail && <span className="block text-xs text-text-muted"> {detail}</span>}
+                    </span>
+                    <span className="shrink-0 tabular-nums">{money(line.price)}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        ))}
+        <dl className="border-t border-border pt-2 text-text-secondary tabular-nums">
+          {[
+            ['Items', share.itemSubtotal] as const,
+            ...(session.tax > 0 ? [['Tax', share.taxShare] as const] : []),
+            ...(session.tip > 0 ? [['Tip', share.tipShare] as const] : []),
+          ].map(([label, amount]) => (
+            <div key={label} className="flex justify-between gap-3 py-0.5">
+              <dt>{label}</dt>
+              <dd>{money(amount)}</dd>
+            </div>
+          ))}
+        </dl>
+        {!received && venmo}
+      </AccordionPanel>
+      {/* Paying is what a friend came to do, so it needs no row opened */}
+      {received && venmo && <div className="px-4 pb-4">{venmo}</div>}
+    </AccordionItem>
   )
 }
 
@@ -134,16 +183,19 @@ export function SummaryView({ session, shares, readOnly = false, received = fals
           {new Date(session.createdAt).toLocaleDateString()} · {session.people.length} people
         </PageTitle>
 
-        <Receipt className="animate-print">
-          <ul className="-my-4 divide-y divide-dashed divide-ink/30">
-            {shares.map((share, idx) => (
-              <ShareRow key={share.personId} share={share} index={idx} session={session} received={received} />
-            ))}
-          </ul>
-          <div className="mt-4 border-t-2 border-ink pt-4">
-            <Leader className="text-2xl font-semibold" label={<span className="font-display font-normal">Total</span>} value={formatMoney(session.total, session.currency)} />
-          </div>
-        </Receipt>
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <span className="text-sm text-text-secondary">Bill total</span>
+          <span className="text-2xl font-semibold tabular-nums">{formatMoney(session.total, session.currency)}</span>
+        </div>
+        <Accordion
+          multiple
+          defaultValue={shares.length === 1 ? [shares[0].personId] : []}
+          className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface"
+        >
+          {shares.map((share, idx) => (
+            <ShareRow key={share.personId} share={share} index={idx} session={session} received={received} />
+          ))}
+        </Accordion>
 
         {/* Scan-at-the-table alternative to messaging everyone the link */}
         <div className="mt-4">

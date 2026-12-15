@@ -47,8 +47,8 @@ describe('buildPlainText', () => {
       tipShare: 4,
       total: 26,
       assignedItems: [
-        { name: 'Burger', price: 14, shared: false },
-        { name: 'Nachos', price: 6, shared: true },
+        { name: 'Burger', price: 14, shared: false, ways: 1 },
+        { name: 'Nachos', price: 6, shared: true, ways: 2 },
       ],
     },
     {
@@ -58,7 +58,7 @@ describe('buildPlainText', () => {
       taxShare: 0.6,
       tipShare: 1.2,
       total: 7.8,
-      assignedItems: [{ name: 'Nachos', price: 6, shared: true }],
+      assignedItems: [{ name: 'Nachos', price: 6, shared: true, ways: 2 }],
     },
   ]
 
@@ -83,7 +83,7 @@ describe('buildPlainText', () => {
 
 describe('plain text in another currency', () => {
   const euroShares: PersonShare[] = [
-    { personId: 'g', name: 'Gordon', itemSubtotal: 20, taxShare: 2, tipShare: 4, total: 26, assignedItems: [{ name: 'Kaffee', price: 20, shared: false }] },
+    { personId: 'g', name: 'Gordon', itemSubtotal: 20, taxShare: 2, tipShare: 4, total: 26, assignedItems: [{ name: 'Kaffee', price: 20, shared: false, ways: 1 }] },
   ]
 
   it('formats every amount with the session currency', () => {

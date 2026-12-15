@@ -16,7 +16,6 @@ colors:
   gold-hover: "#dfbd6c"
   paper: "#f3eee2"
   ink: "#1d1912"
-  ink-soft: "#5f574a"
   danger: "#f08078"
   danger-hover: "#f5968f"
   warn: "#e8aa62"
@@ -85,10 +84,6 @@ components:
     backgroundColor: "{colors.surface}"
     rounded: "{rounded.card}"
     padding: "16px"
-  receipt:
-    backgroundColor: "{colors.paper}"
-    textColor: "{colors.ink}"
-    padding: "24px 20px"
   chip:
     textColor: "{colors.text-secondary}"
     rounded: "{rounded.full}"
@@ -101,12 +96,12 @@ components:
 ## Overview
 **Creative North Star: "The Check on the Table"**
 
-A paper receipt lying on a dark restaurant table. The screen around it is warm near-black, the paper is where money is read, and gold marks the one thing to do next. It is used one-handed, at the table, often just before people leave.
+The check, read at a dark restaurant table. The screen is warm near-black, money sits in plain cards with its amounts lined up on the right, and gold marks the one thing to do next. It is used one-handed, at the table, often just before people leave.
 
 **Key Characteristics:**
 - Dark only; warm neutrals, never blue-grey or pure black.
 - Gold for the current step and the main action.
-- Paper, torn edges and dotted leaders for totals.
+- Money in rows: name on the left, amount on the right.
 - Playfair for page and sheet titles, Inter for everything else.
 
 ## Colors
@@ -120,7 +115,7 @@ Warm, low-lit neutrals with a single gold accent. The source of truth is the `@t
 - **Surface, Field, Raised and Hover**: tonal steps for cards and sheets, inputs, secondary buttons and hover.
 - **Control** (control): edges of anything tappable; it holds 3:1 against what is behind it.
 - **Text** (text-primary, text-secondary, text-muted): content, supporting lines, hints.
-- **Paper and Ink** (paper, ink, ink-soft): the receipt and its print, and text on gold.
+- **Paper and Ink** (paper, ink): the toast, and text on gold.
 
 ### Status
 - **Danger, Warn, Success**: deletion and errors, doubtful scan values, confirmation.
@@ -137,7 +132,7 @@ Eight hues in `src/lib/personColors.ts` identify people. They are markers and ti
 
 ### Hierarchy
 - **Display** (32px, 1.15): one per screen, the page title, balanced wrapping.
-- **Title** (24px): sheet and dialog titles; 20px for the wordmark and receipt heading.
+- **Title** (24px): sheet and dialog titles; 20px for the wordmark and card headings.
 - **Body** (16px) and **Label** (14px): content and controls; buttons are medium weight, 15px at full size.
 - **Caption** (12px): breakdowns and timestamps; 11px only for initials in the small person badge.
 
@@ -155,7 +150,7 @@ Depth comes from tonal layering and hairline borders. Shadows appear only on thi
 - **Gold sheen** (`inset 0 1px 0 rgba(255,255,255,0.25)`): primary button.
 
 ## Shapes
-Controls 10px, cards 16px, sheets 20px, chips and progress fully round. The receipt has 6px zigzag teeth top and bottom.
+Controls 10px, cards 16px, sheets 20px, chips and progress fully round.
 
 ## Components
 
@@ -174,8 +169,8 @@ Field fill, control border, 48px high. Invalid turns the border danger.
 ### Navigation
 A five-segment progress bar in the split flow; a quiet Back button top left elsewhere.
 
-### Signature: Receipt
-Paper block with torn edges, ink text and dotted leaders between a name and its amount. It prints downward on arrival.
+### Signature: Person rows
+One card, one row per person: color dot, name, item count and total. A row opens onto that person's share of each item, their own first and then shared ones, followed by items, tax and tip.
 
 ## Do's and Don'ts
 
@@ -187,6 +182,6 @@ Paper block with torn edges, ink text and dotted leaders between a name and its 
 
 ### Don't:
 - **Don't** add a second accent or a light theme.
-- **Don't** use the receipt paper for general-purpose cards.
+- **Don't** imitate paper: no torn edges, dotted leaders or light panels.
 - **Don't** nest cards.
 - **Don't** fade a disabled control with opacity.

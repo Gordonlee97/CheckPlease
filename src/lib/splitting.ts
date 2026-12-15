@@ -5,6 +5,8 @@ export interface AssignedItemShare {
   name: string
   price: number
   shared: boolean
+  // How many people pay for the item
+  ways: number
 }
 
 export interface PersonShare {
@@ -87,6 +89,7 @@ export function computeSplit(
         name: item.name,
         price: (itemUnits.get(`${item.id}:${person.id}`) ?? 0) / scale,
         shared: payers.get(item.id)!.length > 1,
+        ways: payers.get(item.id)!.length,
       }))
 
     return {
