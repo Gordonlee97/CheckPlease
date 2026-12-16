@@ -119,7 +119,6 @@ describe('POST /api/scan', () => {
   })
 
   it('goes straight to Claude when Azure is not configured', async () => {
-    // env.d.ts types these as required strings, though the route treats them as optional
     const env = process.env as Record<string, string | undefined>
     delete env.AZURE_DI_ENDPOINT
     delete env.AZURE_DI_KEY

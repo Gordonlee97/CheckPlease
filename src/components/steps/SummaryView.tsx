@@ -197,7 +197,6 @@ export function SummaryView({ session, shares, readOnly = false, received = fals
           ))}
         </Accordion>
 
-        {/* Scan-at-the-table alternative to messaging everyone the link */}
         <div className="mt-4">
           <Sheet
             open={qrOpen}

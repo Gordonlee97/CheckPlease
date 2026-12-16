@@ -66,7 +66,6 @@ async function analyzeWithAzure(base64Image: string, giveUpAt: number): Promise<
   const operationUrl = submitRes.headers.get('Operation-Location')
   if (!operationUrl) return null
 
-  // Poll until succeeded (exponential backoff, ~20 iterations)
   for (let i = 0; i < 20; i++) {
     const delay = Math.min(300 * Math.pow(1.4, i), 2000)
     // Out of Azure's share of the time: Claude reads it instead

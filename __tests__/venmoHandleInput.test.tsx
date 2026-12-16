@@ -43,8 +43,6 @@ function typeName(value: string) {
   })
 }
 
-// A tap on Add moves focus to the button, which closes a phone's keyboard,
-// so each further name needed a tap back into the box first.
 function addByTap(name: string) {
   typeName(name)
   act(() => button('Add').focus())

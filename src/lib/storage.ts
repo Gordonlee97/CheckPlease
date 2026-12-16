@@ -5,8 +5,8 @@ const DB_NAME = 'checkplease'
 const STORE = 'sessions'
 const VERSION = 1
 
-// Opened once and reused. Every call used to open its own connection, none of
-// which were ever closed, so they accumulated for as long as the tab lived.
+// Shared: connections are never closed, so one per call would pile up for as
+// long as the tab lives.
 let dbPromise: ReturnType<typeof openDB> | null = null
 
 function getDB() {

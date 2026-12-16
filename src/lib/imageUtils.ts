@@ -1,4 +1,3 @@
-// Resizes an image file client-side and returns a base64 data URL.
 // Caps the long edge at maxDimension to stay under Vercel's 4.5MB body limit.
 export function resizeImage(file: File, maxDimension = 1024): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -27,7 +26,6 @@ export function resizeImage(file: File, maxDimension = 1024): Promise<string> {
   })
 }
 
-// Strips the data:image/...;base64, prefix to get raw base64
 export function dataUrlToBase64(dataUrl: string): string {
   return dataUrl.split(',')[1]
 }

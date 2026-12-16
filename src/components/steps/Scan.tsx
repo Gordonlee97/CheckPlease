@@ -38,7 +38,6 @@ export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, on
   const [scanRun, setScanRun] = useState(0)
   const scanRunRef = useRef(0)
 
-  // Navigate only once both the API result AND the animation are ready
   useEffect(() => {
     if (pendingResult && animDone) {
       onDoneRef.current(pendingResult)
@@ -49,7 +48,6 @@ export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, on
     onReadyChange?.(!!selectedFile && status !== 'scanning')
   }, [selectedFile, status, onReadyChange])
 
-  // Create/revoke object URL whenever selectedFile changes.
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect --
        URL.createObjectURL allocates a browser resource that must be revoked on
@@ -110,7 +108,6 @@ export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, on
     submit: () => { if (selectedFile && (status === 'idle' || status === 'error')) handleScan(selectedFile) },
   }))
 
-  // A button that opens a file input, asking first when items would be replaced
   const pickButton = (input: RefObject<HTMLInputElement | null>, className: string, content: React.ReactNode) =>
     // Mid-scan the running one already replaces them, so asking again would be a false promise
     itemCount > 0 && status !== 'scanning' ? (
@@ -159,7 +156,6 @@ export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, on
       <input ref={galleryRef} type="file" accept="image/*" className="hidden"
         onChange={e => { const f = e.target.files?.[0]; if (f) handleFileSelect(f); e.target.value = '' }} />
 
-      {/* No file selected yet */}
       {status === 'idle' && !selectedFile && (
         <div className="flex flex-col gap-3">
           {pickButton(cameraRef, 'group flex w-full flex-col items-center gap-4 rounded-2xl border border-dashed border-control bg-surface py-16 transition-colors hover:border-gold hover:bg-raised active:bg-raised', <>
@@ -176,7 +172,6 @@ export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, on
         </div>
       )}
 
-      {/* File selected — show preview */}
       {status === 'idle' && selectedFile && (
         <div className="flex flex-col gap-3">
           {previewUrl && (
@@ -191,14 +186,12 @@ export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, on
         </div>
       )}
 
-      {/* Scanning — receipt dims, single slow scan line sweeps top→bottom */}
       {status === 'scanning' && (
         <div className="flex flex-col gap-3">
           {previewUrl && (
             <div className="relative overflow-hidden rounded-2xl border border-border bg-surface" style={{ minHeight: 120 }}>
               {/* eslint-disable-next-line @next/next/no-img-element -- local blob: URL; next/image can't optimize it */}
               <img src={previewUrl} alt="Receipt preview" className="max-h-72 w-full object-contain opacity-50" />
-              {/* Thin scan line — linear, single pass, navigates only after this fires */}
               <div
                 key={scanRun}
                 className="animate-scan-line-once pointer-events-none absolute right-0 left-0 h-0.5 bg-gold"
@@ -206,7 +199,6 @@ export function Scan({ initialFile, onFileSelect, onDone, onManualEntry, ref, on
               />
             </div>
           )}
-          {/* Indeterminate progress bar */}
           <div className="relative h-1 overflow-hidden rounded-full bg-raised">
             <div className="animate-progress-bar absolute top-0 bottom-0 left-0 w-1/3 rounded-full bg-gold" />
           </div>

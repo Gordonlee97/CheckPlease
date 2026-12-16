@@ -12,7 +12,7 @@ const MIN_SCALE = 2 // pixels per module below which scanning gets unreliable
 export interface QrImage {
   dataUrl: string
   /** Natural width in pixels. Render at exactly this size: scaling a QR in CSS
-   * smooths module edges and breaks scanning (verified by decoding screenshots). */
+   * smooths module edges and breaks scanning. */
   size: number
 }
 

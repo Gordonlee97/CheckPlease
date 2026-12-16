@@ -108,7 +108,7 @@ export function computeSplit(
 const MAX_CORRECTION_UNITS = 5
 
 // Largest-remainder split of `amount` minor units in proportion to `weights`, so the
-// parts always sum to `amount`. With no weight, nobody is charged (as before).
+// parts always sum to `amount`. With no weight, nobody is charged.
 function allocateProportionally(amount: number, weights: number[], weightTotal: number): number[] {
   if (weightTotal <= 0 || amount === 0) return weights.map(() => 0)
   const exact = weights.map(w => (amount * w) / weightTotal)
