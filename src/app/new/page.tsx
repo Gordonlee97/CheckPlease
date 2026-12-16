@@ -146,7 +146,6 @@ export default function NewSplitPage() {
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [])
 
-  // Keep the stored draft in step with what's on screen
   useEffect(() => {
     if (!hydrated || step === 'summary') return
     // Nothing entered (or everything removed): there's nothing to resume, so
@@ -172,7 +171,7 @@ export default function NewSplitPage() {
     const toIdx = STEP_ORDER.indexOf(toStep)
     setNavDirection(toIdx >= currentIdx ? 'forward' : 'back')
 
-    // Pre-compute readiness so the button never flashes disabled on arrival (#7)
+    // Pre-compute readiness so the button never flashes disabled on arrival
     setCanProceed(
       toStep === 'summary' ||
       (toStep === 'people' && draft.people.length >= 2) ||
@@ -180,7 +179,6 @@ export default function NewSplitPage() {
       (toStep === 'review' && draft.items.some(i => i.name.trim() && !i.priceMissing))
     )
 
-    // Navigating back: un-complete the target step and everything forward (#5)
     if (toIdx < currentIdx) {
       setCompletedSteps(prev => {
         const next = new Set(prev)

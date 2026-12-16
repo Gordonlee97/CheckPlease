@@ -23,10 +23,10 @@ export interface Session {
   currency?: string    // ISO 4217; absent on splits made before currency support
   people: Person[]
   items: Item[]
-  subtotal: number     // from receipt
-  tax: number          // from receipt
-  tip: number          // from receipt; 0 if absent
-  total: number        // from receipt
+  subtotal: number
+  tax: number
+  tip: number          // 0 if absent
+  total: number
   payTo?: string       // organizer's Venmo handle; only ever set on a share link
 }
 

@@ -6,7 +6,6 @@ import type { PersonShare } from '@/lib/splitting'
 import { buildShareUrl, buildPlainText, payeeOf } from '@/lib/share'
 import { getMyVenmoHandle } from '@/lib/userSettings'
 
-// Share-link / copy-text actions plus the toast they report through.
 // `received` is true on a split that arrived by link, which isn't the user's to be paid for.
 export function useShareActions(session: Session, shares: PersonShare[], received = false) {
   const [toast, setToast] = useState<string | null>(null)
