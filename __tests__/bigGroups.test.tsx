@@ -93,12 +93,12 @@ describe('a second link opened in the same tab', () => {
     const link = (total: number) => buildShareUrl({ ...big, total }).split('#')[1]
     window.location.hash = link(248.78)
     await act(async () => root.render(<SharePage />))
-    const first = container.querySelector('li')
+    const first = container.querySelector('button[aria-expanded]')
     await act(async () => {
       window.location.hash = link(300)
       window.dispatchEvent(new HashChangeEvent('hashchange'))
     })
-    expect(container.querySelector('li')).not.toBe(first)
+    expect(container.querySelector('button[aria-expanded]')).not.toBe(first)
     act(() => root.unmount())
   })
 })
