@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-14T00:00:00Z",
+  "generatedAt": "2026-12-15T00:00:00Z",
   "title": "Design System: CheckPlease",
   "extensions": {
     "shadows": [
@@ -46,21 +46,20 @@
       "css": ".ds-chip { min-height: 44px; padding: 0 12px; border: 1px solid #757064; border-radius: 9999px; background: transparent; color: #b3ac9f; font: 14px Inter, system-ui, sans-serif; } .ds-chip:hover { background: #262421; } .ds-chip:focus-visible { outline: 2px solid #d3ae57; outline-offset: 2px; } .ds-chip:active { transform: scale(0.97); }"
     },
     {
-      "name": "Receipt",
+      "name": "Person Row",
       "kind": "custom",
-      "refersTo": "receipt",
-      "description": "Paper block for totals, with a dotted leader.",
-      "html": "<div class=\"ds-receipt\"><div class=\"ds-row\"><span>Sam</span><span class=\"ds-leader\"></span><span>$4.96</span></div></div>",
-      "css": ".ds-receipt { padding: 24px 20px; background: #f3eee2; color: #1d1912; font: 16px Inter, system-ui, sans-serif; } .ds-row { display: flex; align-items: baseline; gap: 8px; } .ds-leader { flex: 1; border-bottom: 2px dotted currentColor; opacity: 0.28; }"
+      "description": "One person's total; opens onto their share of each item, then items, tax and tip.",
+      "html": "<details class=\"ds-person\"><summary class=\"ds-person-row\"><span class=\"ds-dot\"></span><span class=\"ds-who\">Sam<small>2 items</small></span><span class=\"ds-amount\">$4.96</span></summary><div class=\"ds-person-lines\"><div><span>Calamari</span><span>$3.00</span></div><div><span>Tax and tip</span><span>$1.96</span></div></div></details>",
+      "css": ".ds-person { border: 1px solid rgba(239,233,222,0.1); border-radius: 16px; background: #1b1a17; color: #efe9de; font: 16px Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; } .ds-person-row { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 0 16px; list-style: none; cursor: pointer; border-radius: 16px; } .ds-person-row::-webkit-details-marker { display: none; } .ds-person-row:hover, .ds-person-row:active { background: #262421; } .ds-person-row:focus-visible { outline: 2px solid #d3ae57; outline-offset: -2px; } .ds-dot { width: 10px; height: 10px; border-radius: 9999px; background: #757064; } .ds-who { flex: 1; font-weight: 500; } .ds-who small { display: block; font-size: 12px; font-weight: 400; color: #979084; } .ds-amount { font-size: 20px; font-weight: 600; } .ds-person-lines { display: grid; gap: 8px; padding: 0 16px 16px; font-size: 14px; } .ds-person-lines div { display: flex; justify-content: space-between; }"
     }
   ],
   "narrative": {
     "northStar": "The Check on the Table",
-    "overview": "A paper receipt lying on a dark restaurant table. The screen around it is warm near-black, the paper is where money is read, and gold marks the one thing to do next. It is used one-handed, at the table, often just before people leave.",
+    "overview": "The check, read at a dark restaurant table. The screen is warm near-black, money sits in plain cards with its amounts lined up on the right, and gold marks the one thing to do next. It is used one-handed, at the table, often just before people leave.",
     "keyCharacteristics": [
       "Dark only; warm neutrals, never blue-grey or pure black.",
       "Gold for the current step and the main action.",
-      "Paper, torn edges and dotted leaders for totals.",
+      "Money in rows: name on the left, amount on the right.",
       "Playfair for page and sheet titles, Inter for everything else."
     ],
     "rules": [
@@ -74,7 +73,7 @@
     ],
     "donts": [
       "Don't add a second accent or a light theme.",
-      "Don't use the receipt paper for general-purpose cards.",
+      "Don't imitate paper: no torn edges, dotted leaders or light panels.",
       "Don't nest cards.",
       "Don't fade a disabled control with opacity."
     ]
