@@ -5,6 +5,9 @@ import type { PersonShare } from './splitting'
 import { formatMoney } from './money'
 import { VENMO_HANDLE } from './userSettings'
 
+// encodeURIComponent throws on a lone surrogate, and a label or handle ends up in a deep link
+const wellFormed = z.string().transform(s => s.toWellFormed())
+
 // A share link is untrusted input: anyone can hand-write the URL hash. Without
 // this, a payload that merely looks like JSON reaches computeSplit and throws
 // mid-render. z.number() already rejects NaN and Infinity, which JSON.parse
@@ -13,7 +16,7 @@ const PersonSchema = z.object({
   id: z.string(),
   name: z.string(),
   color: z.string().optional(),
-  venmoHandle: z.string().optional(),
+  venmoHandle: wellFormed.optional(),
 })
 
 const ItemSchema = z.object({
@@ -27,7 +30,7 @@ const ItemSchema = z.object({
 const SessionSchema = z.object({
   id: z.string(),
   createdAt: z.string(),
-  label: z.string().optional(),
+  label: wellFormed.optional(),
   currency: z.string().optional(),
   people: z.array(PersonSchema),
   items: z.array(ItemSchema),

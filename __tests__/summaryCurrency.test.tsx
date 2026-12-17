@@ -9,6 +9,7 @@ jest.mock('../src/lib/qr', () => ({ buildQrImage: (text: string) => buildQrImage
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { SummaryView } from '../src/components/steps/SummaryView'
+import { decodeSession, encodeSession } from '../src/lib/share'
 import { computeSplit } from '../src/lib/splitting'
 import type { Session } from '../src/lib/types'
 
@@ -61,6 +62,21 @@ describe('SummaryView currency', () => {
     expect(container.textContent).not.toContain('Request on Venmo')
     expect(container.textContent).toContain('€')
     expect(container.textContent).not.toContain('$')
+  })
+})
+
+// A hand-made share link can carry a lone surrogate, which encodeURIComponent rejects
+describe('SummaryView with malformed link text', () => {
+  const base = session('USD')
+  it.each([
+    ['label', { ...base, label: 'Dinner \ud800' }],
+    ['handle', { ...base, people: [{ ...base.people[0], venmoHandle: 'alex\ud800' }] }],
+  ])('still renders when the %s has a lone surrogate', (_field, hostile) => {
+    const s = decodeSession(encodeSession(hostile))!
+    expect(() =>
+      act(() => root.render(<SummaryView session={s} shares={computeSplit(s.people, s.items, s.tax, s.tip, s.total)} readOnly />)),
+    ).not.toThrow()
+    expect(container.textContent).toContain('Venmo')
   })
 })
 
