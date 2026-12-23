@@ -49,7 +49,7 @@ afterEach(() => {
 
 function scanRequest() {
   const form = new FormData()
-  form.append('image', 'BASE64')
+  form.append('image', '/9j/BASE64')
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return new Request('https://checkplease.space/api/scan', { method: 'POST', body: form }) as any
 }

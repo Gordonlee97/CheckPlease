@@ -20,7 +20,8 @@ jest.mock('@anthropic-ai/sdk', () => {
 
 jest.mock('@/lib/rateLimit', () => ({
   ...jest.requireActual('@/lib/rateLimit'),
-  createScanLimiter: () => null,
+  createScanLimiter: () => 'hourly',
+  createDailyScanLimiter: () => 'daily',
   checkRateLimit: jest.fn(async () => ({ allowed: true })),
 }))
 
@@ -63,7 +64,7 @@ function claudeResult(label: string) {
 
 function scanRequest(body?: FormData, origin = 'http://localhost:3000') {
   const form = body ?? new FormData()
-  if (!body) form.append('image', 'BASE64')
+  if (!body) form.append('image', '/9j/BASE64')
   return new Request('https://checkplease.vercel.app/api/scan', { method: 'POST', body: form, headers: { origin } })
 }
 
@@ -283,5 +284,81 @@ describe('POST /api/scan', () => {
       expect(res.status).toBe(200)
       expect(body.items.map((i: { price: number }) => i.price)).toEqual([12, 2])
     })
+  })
+})
+
+describe('POST /api/scan abuse limits', () => {
+  const limited = checkRateLimit as jest.Mock
+  const globalCalls = () => limited.mock.calls.filter(([, id]) => id === 'global')
+
+  function withImage(value: string) {
+    const form = new FormData()
+    form.append('image', value)
+    return scanRequest(form)
+  }
+
+  beforeEach(() => {
+    global.fetch = azureFetch(azureDoc([['Tacos', 12], ['Burrito', 18]])) as unknown as typeof fetch
+  })
+
+  it('stops before any paid call once the daily total is used up', async () => {
+    limited.mockImplementation(async (_limiter, id) =>
+      id === 'global' ? { allowed: false, retryAfterSeconds: 3600 } : { allowed: true })
+
+    const res = await post(scanRequest())
+
+    expect(res.status).toBe(503)
+    expect((await res.json()).error).toMatch(/manually/)
+    expect(global.fetch).not.toHaveBeenCalled()
+    expect(parse).not.toHaveBeenCalled()
+  })
+
+  it('does not spend the daily total on a request its own IP limit rejects', async () => {
+    limited.mockResolvedValue({ allowed: false, retryAfterSeconds: 60 })
+
+    expect((await post(scanRequest())).status).toBe(429)
+    expect(globalCalls()).toHaveLength(0)
+  })
+
+  it('applies the daily per-IP limit as well as the hourly one', async () => {
+    limited.mockImplementation(async (limiter) =>
+      limiter === 'daily' ? { allowed: false, retryAfterSeconds: 5 * 3600 } : { allowed: true })
+
+    const res = await post(scanRequest())
+
+    expect(res.status).toBe(429)
+    expect((await res.json()).error).toMatch(/5 hours/)
+    expect(globalCalls()).toHaveLength(0)
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['is not a JPEG', 'aGVsbG8=', 400],
+    ['is oversized', '/9j/' + 'A'.repeat(2_000_000), 413],
+  ])('rejects an image that %s without spending the daily total', async (_why, image, status) => {
+    expect((await post(withImage(image))).status).toBe(status)
+    expect(globalCalls()).toHaveLength(0)
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  function browserRequest(origin: string, site: string) {
+    const req = scanRequest(undefined, origin)
+    req.headers.set('sec-fetch-site', site)
+    return req
+  }
+
+  it('refuses a scan sent by another website', async () => {
+    const res = await post(browserRequest('https://evil.example', 'cross-site'))
+
+    expect(res.status).toBe(403)
+    expect(limited).not.toHaveBeenCalled()
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['the app on any domain it is served from', 'https://checkplease.space', 'same-origin'],
+    ['an allowlisted origin', 'capacitor://localhost', 'cross-site'],
+  ])('accepts %s', async (_who, origin, site) => {
+    expect((await post(browserRequest(origin, site))).status).toBe(200)
   })
 })

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import Anthropic, { AnthropicError, APIError } from '@anthropic-ai/sdk'
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import { parseAzureResponse, ClaudeReceiptSchema, claudeReceiptToScanResult, hasLowConfidenceItem, reconcileLowConfidence } from '@/lib/ocr'
-import { createScanLimiter, getClientIp, checkRateLimit } from '@/lib/rateLimit'
+import { createScanLimiter, createDailyScanLimiter, createGlobalScanLimiter, getClientIp, checkRateLimit } from '@/lib/rateLimit'
 import { describeScanFailure } from '@/lib/scanErrors'
 import type { ScanResult } from '@/lib/types'
 
@@ -16,12 +16,16 @@ const SCAN_BUDGET_MS = (maxDuration - 5) * 1000
 const AZURE_BUDGET_MS = 30_000
 // A Claude recheck isn't worth starting with less time than this left
 const MIN_RECHECK_MS = 15_000
+// The app resizes to 1024px before uploading, which lands well under this
+const MAX_IMAGE_CHARS = 2_000_000
 
 const AZURE_API_VERSION = '2024-11-30'
 const AZURE_MODEL = 'prebuilt-receipt'
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 const scanLimiter = createScanLimiter()
+const dailyLimiter = createDailyScanLimiter()
+const globalLimiter = createGlobalScanLimiter()
 
 const ALLOWED_ORIGINS = [
   'capacitor://localhost',
@@ -136,12 +140,21 @@ export async function POST(req: NextRequest) {
   const headers = corsHeaders(origin)
   const deadline = Date.now() + SCAN_BUDGET_MS
 
+  // CORS only hides the reply: without this, any website could make its visitors'
+  // browsers post scans that still get billed. Scripts can fake both headers.
+  if (req.headers.get('sec-fetch-site') === 'cross-site' && !headers['Access-Control-Allow-Origin']) {
+    return NextResponse.json({ error: 'Not allowed' }, { status: 403, headers })
+  }
+
   try {
-    const rate = await checkRateLimit(scanLimiter, getClientIp(req.headers))
-    if (!rate.allowed) {
+    const ip = getClientIp(req.headers)
+    for (const limiter of [scanLimiter, dailyLimiter]) {
+      const rate = await checkRateLimit(limiter, ip)
+      if (rate.allowed) continue
       const minutes = Math.ceil(rate.retryAfterSeconds / 60)
+      const wait = minutes > 90 ? `${Math.ceil(minutes / 60)} hours` : `${minutes} minute${minutes === 1 ? '' : 's'}`
       return NextResponse.json(
-        { error: `Too many scans. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.` },
+        { error: `Too many scans. Try again in ${wait}, or enter the items manually.` },
         { status: 429, headers: { ...headers, 'Retry-After': String(rate.retryAfterSeconds) } }
       )
     }
@@ -152,6 +165,23 @@ export async function POST(req: NextRequest) {
     const base64Image = formData.get('image')
     if (typeof base64Image !== 'string' || base64Image.length === 0) {
       return NextResponse.json({ error: 'No image provided' }, { status: 400, headers })
+    }
+    if (base64Image.length > MAX_IMAGE_CHARS) {
+      return NextResponse.json({ error: 'That photo is too large to scan.' }, { status: 413, headers })
+    }
+    // Every JPEG starts with these bytes, and the app only ever sends JPEG
+    if (!base64Image.startsWith('/9j/')) {
+      return NextResponse.json({ error: 'That file is not a photo we can scan.' }, { status: 400, headers })
+    }
+
+    // Counted last, so only requests that are about to cost money use it up
+    const budget = await checkRateLimit(globalLimiter, 'global')
+    if (!budget.allowed) {
+      console.error('[scan] daily scan cap reached')
+      return NextResponse.json(
+        { error: 'Receipt scanning has reached its daily limit. Please enter the items manually.' },
+        { status: 503, headers: { ...headers, 'Retry-After': String(budget.retryAfterSeconds) } }
+      )
     }
 
     // Azure problems must never end the request — Claude is the fallback.

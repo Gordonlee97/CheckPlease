@@ -243,13 +243,23 @@ flowchart LR
 ### Receipt scanning (`/api/scan`)
 
 1. The client resizes the photo to a maximum of 1024 px on the long edge (JPEG quality 0.85), which keeps the upload under Vercel's 4.5 MB request limit. It then POSTs the base64 string as the `image` form field.
-2. The route checks the per-IP rate limit (`src/lib/rateLimit.ts`, 10 scans/hour, sliding window) before reading the body, and returns `429` with `Retry-After` when it's exceeded.
+2. The route checks the per-IP rate limits (`src/lib/rateLimit.ts`, 10 scans/hour and 30/day, sliding window) before reading the body, and returns `429` with `Retry-After` when one is exceeded. The all-users daily cap is counted only once the image has passed validation.
 3. It submits the image to Azure's `prebuilt-receipt` model and polls the operation with exponential backoff (up to about 20 polls).
 4. If Azure isn't configured, fails, or returns fewer than 2 items, the route sends the image to Claude Opus 5. A Zod schema passed as `output_config.format` constrains the reply, so no JSON is parsed out of free text. Server-side refusal fallbacks are enabled; a refusal that survives them is treated as an unreadable receipt.
 5. When Azure succeeds but flags any item below 0.8 confidence, Claude re-reads the same photo and its price is used for those items only (`reconcileLowConfidence`). Agreement clears the warning; disagreement keeps it. A failure here is logged and Azure's result still stands.
 6. The response is a `ScanResult`: `{ label, items[{ name, price, confidence? }], subtotal, tax, tip, total }`. The route returns `422` if neither service can read the receipt.
 
 API keys stay on the server. CORS is limited to an allowlist in `route.ts` (localhost, `capacitor://localhost`, and the production domain).
+
+Because every scan costs money, the route limits abuse (the numbers are in `src/lib/rateLimit.ts`):
+
+- 10 scans an hour and 30 a day per visitor (an IPv6 `/56` counts as one visitor)
+- 100 scans a day across everyone, after which the app asks for manual entry until midnight UTC
+- requests that a modern browser marks as coming from another website are refused
+- if Upstash is too slow to count a scan, the scan is refused
+- only JPEGs of a plausible size are sent to the OCR providers
+
+The limits need Upstash, and none of them replaces a spending limit on the Anthropic and Azure accounts.
 
 ### Splitting (`src/lib/splitting.ts`)
 
@@ -315,4 +325,4 @@ If App Store or Play listings are wanted later, the pieces needed are: `output: 
 
 - **One draft at a time.** Starting a new split replaces the saved one (after a confirm), and the receipt photo isn't part of the draft.
 - **Receipt discounts and service charges** aren't treated specially. They come through as whatever the OCR returns, so check them on the Review step.
-- **The scan endpoint has no authentication**, only a per-IP rate limit and a CORS allowlist. Browsers honour CORS; `curl` doesn't. Anyone who finds the URL can send it up to 10 images an hour per IP, spending your Azure and Anthropic credits. Spending caps in those consoles are the backstop.
+- **The scan endpoint has no authentication**, only rate limits and browser-origin checks, which `curl` can fake. Anyone who finds the URL can spend your Azure and Anthropic credits up to the daily cap, and by using it up can stop scanning for everyone else that day. Spending caps in those consoles are the backstop.
