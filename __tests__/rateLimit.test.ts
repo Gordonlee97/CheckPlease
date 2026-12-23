@@ -1,4 +1,4 @@
-import { getClientIp, checkRateLimit, createScanLimiter } from '../src/lib/rateLimit'
+import { getClientIp, checkRateLimit, createScanLimiter, createDailyScanLimiter, createGlobalScanLimiter } from '../src/lib/rateLimit'
 
 describe('createScanLimiter', () => {
   const saved = { ...process.env }
@@ -13,6 +13,8 @@ describe('createScanLimiter', () => {
   it('returns null when no Redis credentials are set', () => {
     clearRedisEnv()
     expect(createScanLimiter()).toBeNull()
+    expect(createDailyScanLimiter()).toBeNull()
+    expect(createGlobalScanLimiter()).toBeNull()
   })
 
   it('builds a limiter from UPSTASH_REDIS_REST_* credentials', () => {
@@ -37,6 +39,16 @@ describe('getClientIp', () => {
     expect(getClientIp(headers)).toBe('203.0.113.7')
   })
 
+  // One IPv6 subscriber often holds a whole /56, so every address in it is one visitor
+  it.each([
+    ['2001:db8:1:12ab:aaaa:bbbb:cccc:dddd', '2001:db8:1:1200::/56'],
+    ['2001:0db8:0001:12ff::9', '2001:db8:1:1200::/56'],
+    ['2001:db8::1', '2001:db8:0:0::/56'],
+    ['::ffff:203.0.113.7', '203.0.113.7'],
+  ])('buckets %s as %s', (address, bucket) => {
+    expect(getClientIp(new Headers({ 'x-forwarded-for': address }))).toBe(bucket)
+  })
+
   it('falls back to x-real-ip', () => {
     const headers = new Headers({ 'x-real-ip': '198.51.100.2' })
     expect(getClientIp(headers)).toBe('198.51.100.2')
@@ -56,6 +68,12 @@ describe('checkRateLimit', () => {
     const limiter = { limit: jest.fn().mockResolvedValue({ success: true, reset: 0 }) }
     expect(await checkRateLimit(limiter, '1.2.3.4')).toEqual({ allowed: true })
     expect(limiter.limit).toHaveBeenCalledWith('1.2.3.4')
+  })
+
+  // Upstash reports success when Redis is too slow, which would lift every cap
+  it('refuses to pass a request Upstash could not count', async () => {
+    const limiter = { limit: jest.fn().mockResolvedValue({ success: true, reset: 0, reason: 'timeout' }) }
+    await expect(checkRateLimit(limiter, '1.2.3.4')).rejects.toThrow(/timed out/)
   })
 
   it('blocks with a whole-second retryAfter when over the limit', async () => {
